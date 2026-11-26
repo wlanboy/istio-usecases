@@ -1,0 +1,45 @@
+# Minimale Rechte fuer "ktunnel expose" und "ktunnel inject deployment"
+# (ktunnel v2.5, nur im Namespace ktunneltest).
+# Der ServiceAccount dient hier nur zum Testen; im echten Einsatz bindet man
+# die Role an einen User/eine Gruppe.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ktunnel-cli
+  namespace: ktunneltest
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ktunnel-cli
+  namespace: ktunneltest
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "delete", "update"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods/portforward"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ktunnel-cli
+  namespace: ktunneltest
+subjects:
+  - kind: ServiceAccount
+    name: ktunnel-cli
+    namespace: ktunneltest
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ktunnel-cli

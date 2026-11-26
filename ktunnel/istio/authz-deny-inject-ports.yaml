@@ -1,0 +1,19 @@
+# Bei "ktunnel inject" lauscht der Sidecar im App-Pod auf allen Interfaces:
+# Steuerport 28688 und die getunnelten Ports (hier 9000) sind auch ueber die
+# Pod-IP aus dem ganzen Cluster erreichbar. Diese Policy sperrt beide fuer
+# Aufrufer von aussen. Die App im selben Pod erreicht localhost:9000 weiter,
+# der Port-Forward des Entwicklers ist ebenfalls nicht betroffen.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: ktunnel-deny-inject-ports
+  namespace: ktunneltest
+spec:
+  selector:
+    matchLabels:
+      app: nginx
+  action: DENY
+  rules:
+    - to:
+        - operation:
+            ports: ["28688", "9000"]

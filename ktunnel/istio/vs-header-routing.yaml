@@ -1,0 +1,28 @@
+# Requests mit Header "x-ktunnel: <wert>" gehen an den ktunnel-Server
+# (und damit an den lokalen Container), alle anderen an den Cluster-Pod.
+# Den Platzhalter ${KTUNNEL_USER} vor dem Apply ersetzen, siehe ktunnel.md.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: nginx
+  namespace: ktunneltest
+spec:
+  hosts:
+    - nginx
+  http:
+    - name: ktunnel
+      match:
+        - headers:
+            x-ktunnel:
+              exact: ${KTUNNEL_USER}
+      route:
+        - destination:
+            host: ktunnel-nginx
+            port:
+              number: 80
+    - name: default
+      route:
+        - destination:
+            host: nginx
+            port:
+              number: 80

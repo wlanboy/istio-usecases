@@ -1,0 +1,66 @@
+# Fest installierter ktunnel-Server fuer Entwickler ohne Rechte zum Anlegen von
+# Deployments. Verbunden wird mit "ktunnel expose --reuse" (oder
+# "kubectl port-forward" + "ktunnel client"), Rechte siehe rbac/ktunnel-client.yaml.
+# Achtung: Dieser Server prueft kein Token. Den Steuerport 28688 schuetzt
+# istio/authz-deny-control-port.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ktunnel-nginx
+  namespace: ktunneltest
+  labels:
+    app.kubernetes.io/name: ktunnel-nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ktunnel-nginx
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ktunnel-nginx
+    spec:
+      containers:
+        - name: ktunnel
+          image: docker.io/omrieival/ktunnel:v2.5.0
+          command: ["/ktunnel/ktunnel"]
+          args: ["server", "-p", "28688"]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: tunnel
+              containerPort: 28688   # Steuerport, nur per Port-Forward
+            - name: http
+              containerPort: 8080    # oeffnet der Server erst, wenn der Client verbunden ist
+          readinessProbe:
+            tcpSocket:
+              port: 28688
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ktunnel-nginx
+  namespace: ktunneltest
+  labels:
+    app.kubernetes.io/name: ktunnel-nginx
+spec:
+  selector:
+    app.kubernetes.io/name: ktunnel-nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

@@ -1,0 +1,18 @@
+# Gesamter Traffic an den Service nginx geht an den ktunnel-Server (und damit
+# an den lokalen Container). Das Deployment nginx bleibt unveraendert.
+# Gilt nur fuer Aufrufer mit Sidecar; Aufrufe ohne Mesh landen weiter beim Pod.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: nginx
+  namespace: ktunneltest
+spec:
+  hosts:
+    - nginx
+  http:
+    - name: ktunnel
+      route:
+        - destination:
+            host: ktunnel-nginx
+            port:
+              number: 80

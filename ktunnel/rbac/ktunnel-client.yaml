@@ -1,0 +1,48 @@
+# Minimale Rechte fuer die Manifest-Variante (server/20-ktunnel-server.yaml):
+# Der Entwickler legt nichts an, er verbindet sich nur mit dem festen
+# ktunnel-Server, per "ktunnel expose --reuse" oder per
+# "kubectl port-forward" + "ktunnel client".
+# Der ServiceAccount dient hier nur zum Testen; im echten Einsatz bindet man
+# die Role an einen User/eine Gruppe.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ktunnel-client
+  namespace: ktunneltest
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ktunnel-client
+  namespace: ktunneltest
+rules:
+  # Deployment und Service des festen Servers lesen (--reuse, kubectl port-forward deploy/...)
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["ktunnel-nginx"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["ktunnel-nginx"]
+    verbs: ["get"]
+  # Pod des Servers finden
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/portforward"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ktunnel-client
+  namespace: ktunneltest
+subjects:
+  - kind: ServiceAccount
+    name: ktunnel-client
+    namespace: ktunneltest
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ktunnel-client

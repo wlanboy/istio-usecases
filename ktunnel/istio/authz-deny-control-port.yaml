@@ -1,0 +1,17 @@
+# Sperrt den Steuerport 28688 des ktunnel-Servers fuer alle Aufrufer aus dem
+# Cluster. Der Port-Forward des Entwicklers laeuft innerhalb des Pods ueber
+# localhost und damit nicht durch den istio-proxy, er ist nicht betroffen.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: ktunnel-deny-control-port
+  namespace: ktunneltest
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ktunnel-nginx
+  action: DENY
+  rules:
+    - to:
+        - operation:
+            ports: ["28688"]

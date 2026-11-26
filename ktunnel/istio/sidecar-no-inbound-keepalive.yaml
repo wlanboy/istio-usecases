@@ -1,0 +1,16 @@
+# Envoy oeffnet fuer jeden eingehenden Request eine neue Verbindung zum
+# ktunnel-Server. Ohne das haelt Envoy nach einem Neustart des ktunnel-Clients
+# noch eine Keepalive-Verbindung zum alten Tunnel-Listener, und der erste
+# Request endet mit 503. Betrifft nur den Tunnel-Pod, nicht die App.
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: ktunnel-nginx-no-inbound-keepalive
+  namespace: ktunneltest
+spec:
+  workloadSelector:
+    labels:
+      app.kubernetes.io/name: ktunnel-nginx
+  inboundConnectionPool:
+    http:
+      maxRequestsPerConnection: 1
