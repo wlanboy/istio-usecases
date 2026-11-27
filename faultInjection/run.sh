@@ -5,7 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 POD_TEMPLATE="${SCRIPT_DIR}/test/client-pod.yaml"
 
 NAMESPACE="${1:-fault-injection-demo}"
-TARGET="http://nginx.${NAMESPACE}.svc.cluster.local"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+TARGET="http://nginx.${NAMESPACE}.svc.cluster.local."
 
 run_client() {
   local fault_header="$1"
