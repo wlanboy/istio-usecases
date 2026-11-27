@@ -16,7 +16,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: client
-      image: curlimages/curl:8.11.0
+      image: curlimages/curl:8.23.0
       resources:
         requests:
           cpu: 20m
