@@ -41,7 +41,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: curl
-              image: curlimages/curl:8.11.1
+              image: curlimages/curl:8.23.0
               env:
                 - name: SERVICE_URL
                   value: http://service.service.svc.cluster.local/healthz

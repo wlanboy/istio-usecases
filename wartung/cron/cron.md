@@ -90,12 +90,12 @@ sonst endet ein Job während der Wartung mit `Failed`.
 ## Voraussetzungen
 
 - Der Usecase aus [../readme.md](../readme.md) ist installiert (`../setup.sh`).
-- Das Image `curlimages/curl:8.11.1` ist von Docker Hub erreichbar oder per
+- Das Image `curlimages/curl:8.23.0` ist von Docker Hub erreichbar oder per
   `kind load docker-image` geladen:
 
   ```bash
-  docker pull curlimages/curl:8.11.1
-  kind load docker-image curlimages/curl:8.11.1 --name local
+  docker pull curlimages/curl:8.23.0
+  kind load docker-image curlimages/curl:8.23.0 --name local
   ```
 
 ## Warum im Namespace client
@@ -162,7 +162,7 @@ Einen lang laufenden Job mit dem Label anlegen, der einen Lauf während des
 Wartungsbeginns darstellt, dann die Wartung einschalten:
 
 ```bash
-kubectl -n client create job sleep-test --image=curlimages/curl:8.11.1 -- sleep 300
+kubectl -n client create job sleep-test --image=curlimages/curl:8.23.0 -- sleep 300
 kubectl -n client label job sleep-test wartung=service
 ../wartung-an.sh
 kubectl -n client get cronjob,jobs
