@@ -10,7 +10,7 @@
 # Hinweis: Bei abweichendem Namespace (install.sh <namespace>) vorher
 # "authz-policy-demo" unten durch <namespace> ersetzen, z.B.:
 #   sed 's/authz-policy-demo/<namespace>/g' incident.yaml | kubectl apply -f -
-apiVersion: security.istio.io/v1beta1
+apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
   name: block-client-b-incident

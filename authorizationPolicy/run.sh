@@ -2,7 +2,10 @@
 set -euo pipefail
 
 NAMESPACE="${1:-authz-policy-demo}"
-TARGET="http://backend.${NAMESPACE}.svc.cluster.local"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+TARGET="http://backend.${NAMESPACE}.svc.cluster.local."
 
 call() {
   local client="$1"
