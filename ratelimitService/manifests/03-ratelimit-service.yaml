@@ -17,10 +17,11 @@ spec:
     spec:
       containers:
         - name: ratelimit
-          image: envoyproxy/ratelimit:6f5de117
-          # command muss explizit gesetzt werden: das Image hat kein ENTRYPOINT
-          # und CMD ["/bin/sh"] als Default -> ohne Override startet eine Shell
-          # ohne TTY, die sofort mit Exit-Code 0 beendet wird (kein Server läuft)
+          image: envoyproxy/ratelimit:a7a61514
+          # Aktuelle Images setzen ENTRYPOINT ["/bin/ratelimit"]. Ältere Tags wie
+          # 6f5de117 hatten keinen ENTRYPOINT und CMD ["/bin/sh"]: Ohne Override
+          # startete dort eine Shell ohne TTY, die sofort mit Exit-Code 0 endete.
+          # Der explizite command funktioniert mit beiden Varianten.
           command: ["/bin/ratelimit"]
           env:
             - name: USE_STATSD

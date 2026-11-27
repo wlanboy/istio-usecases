@@ -119,10 +119,11 @@ kubectl -n <namespace> logs deployment/ratelimit
 
 Falls der `ratelimit`-Pod dauerhaft `1/2 Ready` bleibt bzw. im
 `CrashLoopBackOff` hängt und der `ratelimit`-Container mit Exit-Code `0` sofort
-wieder beendet wird: Das Image `envoyproxy/ratelimit:6f5de117` hat kein
-`ENTRYPOINT` und als `CMD` nur `/bin/sh` — ohne den `command: ["/bin/ratelimit"]`
-in `03-ratelimit-service.yaml` startet also nur eine Shell ohne TTY, die sofort
+wieder beendet wird: Ältere Images wie `envoyproxy/ratelimit:6f5de117` haben kein
+`ENTRYPOINT` und als `CMD` nur `/bin/sh`. Ohne den `command: ["/bin/ratelimit"]`
+in `03-ratelimit-service.yaml` startet dann nur eine Shell ohne TTY, die sofort
 terminiert (kein Server läuft, keine Logs, keine `ShouldRateLimit`-Aufrufe).
+Das hier verwendete `envoyproxy/ratelimit:a7a61514` setzt den `ENTRYPOINT` selbst.
 
 Falls stattdessen bei jedem Request `500` statt `200`/`429` zurückkommt und im
 Ratelimit-Service ebenfalls keine `ShouldRateLimit`-Logs auftauchen: Der Filter

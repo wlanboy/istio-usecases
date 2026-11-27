@@ -141,30 +141,38 @@ spec:
         value:
           name: envoy.filters.http.local_ratelimit
           typed_config:
-            "@type": type.googleapis.com/udpa.type.v1.TypedStruct
-            type_url: type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-            value:
-              stat_prefix: http_local_rate_limiter
-              token_bucket:
-                max_tokens: 50
-                tokens_per_fill: 10
-                fill_interval: 1s
-              filter_enabled:
-                runtime_key: local_rate_limit_enabled
-                default_value:
-                  numerator: 100
-                  denominator: HUNDRED
-              filter_enforced:
-                runtime_key: local_rate_limit_enforced
-                default_value:
-                  numerator: 100
-                  denominator: HUNDRED
-              response_headers_to_add:
-                - append: false
-                  header:
-                    key: x-local-rate-limit
-                    value: "true"
+            "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+            stat_prefix: http_local_rate_limiter
+            token_bucket:
+              max_tokens: 50
+              tokens_per_fill: 10
+              fill_interval: 1s
+            filter_enabled:
+              runtime_key: local_rate_limit_enabled
+              default_value:
+                numerator: 100
+                denominator: HUNDRED
+            filter_enforced:
+              runtime_key: local_rate_limit_enforced
+              default_value:
+                numerator: 100
+                denominator: HUNDRED
+            response_headers_to_add:
+              - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                header:
+                  key: x-local-rate-limit
+                  value: "true"
 ```
+
+Ältere Beispiele, auch die
+[Istio-Anleitung](https://istio.io/latest/docs/tasks/policy-enforcement/rate-limit/), packen
+die Konfiguration in `udpa.type.v1.TypedStruct` mit `type_url` und `value`. Envoy führt
+diesen Typ als veraltet. Hier steht in `@type` direkt der Proto-Typ des Filters, die Felder
+folgen ohne `value:` darunter. Dadurch kennt Istio das Schema und meldet
+einen Tippfehler wie `max_tokenz` bei `kubectl apply` und `istioctl validate` als Warnung
+(`unknown field "max_tokenz"`). Mit TypedStruct bleibt
+derselbe Fehler stumm. Aus demselben Grund steht beim Response-Header
+`append_action: OVERWRITE_IF_EXISTS_OR_ADD` statt des veralteten `append: false`.
 
 Leg die Datei neben die übrigen Manifeste deines Deployments und wende sie an:
 
@@ -207,7 +215,7 @@ Greift das Limit? Schick Requests an den Service, hier angenommen als `my-app`, 
 
 ```bash
 kubectl -n my-ns run rl-test --rm -it --restart=Never \
-  --image=curlimages/curl:8.11.0 \
+  --image=curlimages/curl:8.23.0 \
   --overrides='{"metadata":{"annotations":{"sidecar.istio.io/inject":"false"}}}' \
   -- sh -c 'for i in $(seq 1 100); do curl -s -o /dev/null -w "%{http_code}\n" http://my-app.my-ns.svc.cluster.local; done | sort | uniq -c'
 ```
@@ -270,7 +278,29 @@ Die Sidecars verlieren den Filter ohne Neustart.
 | 429 auf ganz anderen Services | `workloadSelector` zu breit oder weggelassen |
 | Limit greift später als erwartet | Limit gilt pro Pod, mehrere Replicas teilen sich die Last |
 | Lange Phasen mit nur 429 | `fill_interval` zu lang, kürzer wählen und Werte entsprechend skalieren |
-| EnvoyFilter angewendet, Sidecar lehnt Konfiguration ab | Tippfehler im `typed_config`, mit `istioctl analyze -n my-ns` und den Logs von istiod prüfen |
+| EnvoyFilter angewendet, Sidecar lehnt Konfiguration ab | Tippfehler im `typed_config`, mit `istioctl validate -f <datei>` (meldet unbekannte Felder) und den Logs von istiod prüfen |
+
+## Gibt es eine Alternative zu EnvoyFilter?
+
+Stand Istio 1.32 (November 2026): nein. Istio hat keine eigene API für Local Rate Limiting.
+Die offizielle [Rate-Limit-Anleitung](https://istio.io/latest/docs/tasks/policy-enforcement/rate-limit/)
+nutzt selbst ein EnvoyFilter, und die Release Notes bis 1.32 enthalten kein Rate-Limit-Feature.
+
+Diese Kandidaten liegen nahe, passen aber nicht:
+
+- `TrafficExtension` (seit Istio 1.30) hängt eigene Filter in die Envoy-Kette, allerdings
+  nur Wasm- und Lua-Filter. Eingebaute Envoy-Filter wie `local_ratelimit` lassen sich damit
+  nicht konfigurieren. Einen Token Bucket in Lua nachzubauen wäre mehr Code als das
+  EnvoyFilter und weniger erprobt.
+- Die Gateway API (`HTTPRoute`) kennt im Standard kein Rate Limiting. Envoy Gateway und
+  kgateway haben dafür eigene Policy-CRDs, die aber nur für ihre eigenen Gateways gelten
+  und nicht für Istio-Sidecars.
+
+Es bleibt also beim EnvoyFilter. `kubectl apply` und `istioctl validate` geben dazu immer
+die Warnung `EnvoyFilter exposes internal implementation details that may change at any
+time` aus. Sie gilt für jedes EnvoyFilter und ist kein Fehler in deinem Manifest. Weil
+sich die internen Details mit jeder Istio-Version ändern können, prüfe nach jedem Upgrade
+mit Schritt 5, ob der Filter noch greift.
 
 ## Weiterführend
 

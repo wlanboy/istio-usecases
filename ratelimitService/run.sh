@@ -7,7 +7,10 @@ POD_TEMPLATE="${SCRIPT_DIR}/test/loadtest-pod.yaml"
 NAMESPACE="${1:-ratelimit-service-demo}"
 REQUESTS="${2:-30}"
 POD_NAME="loadtest-$(date +%s)"
-TARGET="http://nginx.${NAMESPACE}.svc.cluster.local"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+TARGET="http://nginx.${NAMESPACE}.svc.cluster.local."
 
 echo "==> Starting load-test pod '${POD_NAME}' against ${TARGET} (${REQUESTS} requests)"
 
