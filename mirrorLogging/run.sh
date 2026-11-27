@@ -6,7 +6,10 @@ MANIFESTS_DIR="${SCRIPT_DIR}/manifests"
 POD_TEMPLATE="${SCRIPT_DIR}/test/client-pod.yaml"
 
 NAMESPACE="${1:-mirror-logging-demo}"
-TARGET="http://nginx.${NAMESPACE}.svc.cluster.local"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+TARGET="http://nginx.${NAMESPACE}.svc.cluster.local."
 POD_NAME="mirror-test-client-$(date +%s)"
 
 echo "==> Aktiviere Mirroring (wendet Mirror-VirtualService an, den install.sh bewusst ausgelassen hat)"
