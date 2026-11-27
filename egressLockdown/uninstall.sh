@@ -6,7 +6,13 @@ MANIFESTS_DIR="${SCRIPT_DIR}/manifests"
 NAMESPACE="${1:-egress-lockdown-demo}"
 
 render() {
-  sed "s|\${NAMESPACE}|${NAMESPACE}|g" "$1"
+  # Host und Port nur ersetzen, damit das Manifest gueltiges YAML bleibt:
+  # geloescht wird ueber den festen Namen, nicht ueber Host oder Port.
+  sed \
+    -e "s|\${NAMESPACE}|${NAMESPACE}|g" \
+    -e "s|\${ALLOWED_HOST}|git.gmk.lan|g" \
+    -e "s|\${ALLOWED_PORT}|3300|g" \
+    "$1"
 }
 
 if ! kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1; then

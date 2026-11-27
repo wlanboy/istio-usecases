@@ -9,7 +9,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: client
-      image: curlimages/curl:8.11.0
+      image: curlimages/curl:8.23.0
       resources:
         requests:
           cpu: 20m
@@ -22,20 +22,21 @@ spec:
         - -c
         - |
           echo "=== Test 1: interner Aufruf im Cluster (${INTERNAL_TARGET}) ==="
-          INT_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${INTERNAL_TARGET}" 2>/dev/null || echo "FAIL")
+          # Bei Fehlschlag gibt curl selbst %{http_code} = 000 aus.
+          INT_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${INTERNAL_TARGET}" 2>/dev/null || true)
           echo "Status: ${INT_STATUS}"
           echo
 
           echo "=== Test 2: externer Aufruf ausserhalb des Clusters (${EXTERNAL_TARGET}) ==="
-          EXT_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${EXTERNAL_TARGET}" 2>/dev/null || echo "FAIL")
+          EXT_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${EXTERNAL_TARGET}" 2>/dev/null || true)
           echo "Status/Fehler: ${EXT_STATUS}"
           echo
 
           echo "=== Test 3: per ServiceEntry erlaubter externer Aufruf (${ALLOWED_EXTERNAL_TARGET}) ==="
           # -k: hier geht es nur um die Erreichbarkeit (blockiert der Sidecar
-          # oder nicht), nicht um die Gueltigkeit des TLS-Zertifikats von
-          # git.gmk.lan.
-          ALLOWED_STATUS=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "${ALLOWED_EXTERNAL_TARGET}" 2>/dev/null || echo "FAIL")
+          # oder nicht), nicht um die Gueltigkeit des TLS-Zertifikats des
+          # freigegebenen Ziels.
+          ALLOWED_STATUS=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "${ALLOWED_EXTERNAL_TARGET}" 2>/dev/null || true)
           echo "Status/Fehler: ${ALLOWED_STATUS}"
           echo
 
@@ -45,14 +46,14 @@ spec:
             echo "==> Interner Aufruf fehlgeschlagen (unerwartet! Registry-Only sollte In-Cluster-Traffic nicht betreffen)."
           fi
 
-          if [ "${EXT_STATUS}" = "FAIL" ] || [ "${EXT_STATUS}" = "000" ]; then
+          if [ "${EXT_STATUS}" = "000" ]; then
             echo "==> Externer Aufruf blockiert (erwartet: Egress-Lockdown greift, kein ServiceEntry fuer dieses Ziel)."
           else
             echo "==> Externer Aufruf war NICHT blockiert (unerwartet, Status ${EXT_STATUS})! Egress-Lockdown greift nicht."
           fi
 
-          if [ "${ALLOWED_STATUS}" = "FAIL" ] || [ "${ALLOWED_STATUS}" = "000" ]; then
-            echo "==> Erlaubter externer Aufruf fehlgeschlagen (unerwartet! ServiceEntry fuer git.gmk.lan sollte durchlassen)."
+          if [ "${ALLOWED_STATUS}" = "000" ]; then
+            echo "==> Erlaubter externer Aufruf fehlgeschlagen (unerwartet! ServiceEntry fuer dieses Ziel sollte durchlassen)."
           else
             echo "==> Erlaubter externer Aufruf erfolgreich (erwartet: ServiceEntry gibt genau dieses Ziel frei, Status ${ALLOWED_STATUS})."
           fi

@@ -5,9 +5,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 POD_TEMPLATE="${SCRIPT_DIR}/test/client-pod.yaml"
 
 NAMESPACE="${1:-egress-lockdown-demo}"
-INTERNAL_TARGET="http://nginx.${NAMESPACE}.svc.cluster.local/"
+# Muss zu den Werten passen, mit denen install.sh den ServiceEntry angelegt hat.
+ALLOWED_HOST="${2:-git.gmk.lan}"
+ALLOWED_PORT="${3:-3300}"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+INTERNAL_TARGET="http://nginx.${NAMESPACE}.svc.cluster.local./"
 EXTERNAL_TARGET="http://github.com/"
-ALLOWED_EXTERNAL_TARGET="https://git.gmk.lan:3300/"
+ALLOWED_EXTERNAL_TARGET="https://${ALLOWED_HOST}:${ALLOWED_PORT}/"
 POD_NAME="egress-lockdown-test-$(date +%s)"
 
 echo "==> Starte Test-Client-Pod '${POD_NAME}'"
@@ -33,8 +39,8 @@ echo "==> Räume Test-Client-Pod auf"
 kubectl -n "${NAMESPACE}" delete pod "${POD_NAME}" --ignore-not-found
 
 echo
-echo "==> Erwartung: interner Aufruf und git.gmk.lan liefern einen HTTP-Status,"
-echo "    github.com schlägt fehl (FAIL/000 bzw. Connection reset) - der"
+echo "==> Erwartung: interner Aufruf und ${ALLOWED_HOST} liefern einen HTTP-Status,"
+echo "    github.com schlägt fehl (Status 000) - der"
 echo "    Sidecar lässt nur Traffic zu Zielen durch, die Istio in seiner"
 echo "    Service-Registry kennt (In-Cluster-Services + per ServiceEntry"
-echo "    freigegebene externe Hosts wie git.gmk.lan)."
+echo "    freigegebene externe Hosts wie ${ALLOWED_HOST})."

@@ -1,6 +1,6 @@
 # Gilt fuer ALLE Workloads in ${NAMESPACE} ohne eigenen, spezifischeren
 # Sidecar-Workload-Selector (kein workloadSelector gesetzt -> Namespace-weit).
-apiVersion: networking.istio.io/v1beta1
+apiVersion: networking.istio.io/v1
 kind: Sidecar
 metadata:
   name: egress-lockdown
@@ -14,6 +14,7 @@ spec:
     # per ServiceEntry freigegebene Cluster-externe Host bleibt gesperrt -
     # der Envoy-Sidecar verwirft die Verbindung dafuer sofort ueber den
     # BlackHoleCluster, statt sie ins Internet durchzureichen. Die einzige
-    # bewusste Ausnahme in diesem Namespace ist git.gmk.lan (Forgejo), siehe
+    # bewusste Ausnahme in diesem Namespace ist der per install.sh gewaehlte
+    # Host (Default git.gmk.lan:3300, Forgejo), siehe
     # manifests/21-serviceentry-forgejo.yaml.
     mode: REGISTRY_ONLY

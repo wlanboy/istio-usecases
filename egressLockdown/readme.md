@@ -14,9 +14,12 @@ Kubernetes-Services des Clusters sowie explizit per `ServiceEntry`
 freigegebene externe Hosts. Standardmäßig ist damit **alles Externe**
 verboten — ähnlich wie [`externalServiceTls/`](../externalServiceTls/readme.md)
 gezielt einen externen Host per `ServiceEntry` freigibt, erlaubt dieser
-Usecase bewusst genau **eine** Ausnahme: den internen Forgejo-Server
-`git.gmk.lan:3300`, den Workloads im Namespace z. B. für `git clone`/CI
-benötigen. Jeder andere Cluster-externe Host bleibt gesperrt.
+Usecase bewusst genau **eine** Ausnahme, standardmäßig den internen
+Forgejo-Server `git.gmk.lan:3300`, den Workloads im Namespace z. B. für
+`git clone`/CI benötigen. Jeder andere Cluster-externe Host bleibt gesperrt.
+Wer das Repo außerhalb dieses Netzes nutzt, gibt einen eigenen Host und Port
+an, siehe [Installation](#installation). Die Beispiele unten verwenden den
+Default.
 
 ## Architektur
 
@@ -91,17 +94,30 @@ Pods noch die bewusst erlaubte Ausnahme.
 ## Installation
 
 ```bash
-./install.sh                          # Standard-Namespace: egress-lockdown-demo
-./install.sh mein-namespace           # eigenen Namespace verwenden
+./install.sh [namespace] [host] [port]
+
+./install.sh                                         # egress-lockdown-demo, git.gmk.lan:3300
+./install.sh mein-namespace                          # eigener Namespace
+./install.sh egress-lockdown-demo codeberg.org 443   # eigenes freigegebenes Ziel
 ```
+
+| Parameter   | Default                | Bedeutung                                      |
+|-------------|------------------------|------------------------------------------------|
+| `namespace` | `egress-lockdown-demo` | Ziel-Namespace                                 |
+| `host`      | `git.gmk.lan`          | externer Host, den der `ServiceEntry` freigibt |
+| `port`      | `3300`                 | TLS-Port dieses Hosts                          |
+
+`git.gmk.lan:3300` ist die interne Forgejo-Instanz dieses Setups und von
+außerhalb nicht erreichbar. Das freigegebene Ziel muss HTTPS sprechen, weil
+der `ServiceEntry` den Port als `TLS` registriert.
 
 Existiert der angegebene Namespace bereits, wird `00-namespace.yaml`
 übersprungen (kein erneutes Anlegen/Überschreiben) — nur ConfigMap,
 Deployment, Service, die `Sidecar`-Ressource und der `ServiceEntry` für
-`git.gmk.lan` werden in diesen bestehenden Namespace appliziert.
+den freigegebenen Host werden in diesen bestehenden Namespace appliziert.
 
-Führt intern aus (Platzhalter `${NAMESPACE}` in den Manifesten werden per
-`sed` durch den gewählten Namespace ersetzt):
+Führt intern aus (die Platzhalter `${NAMESPACE}`, `${ALLOWED_HOST}` und
+`${ALLOWED_PORT}` in den Manifesten werden per `sed` ersetzt):
 
 ```bash
 kubectl get namespace <namespace>                       # Existenzprüfung
@@ -110,15 +126,17 @@ sed "s|\${NAMESPACE}|<namespace>|g" manifests/05-nginx-configmap.yaml | kubectl 
 sed "s|\${NAMESPACE}|<namespace>|g" manifests/10-nginx-deployment.yaml | kubectl apply -f -
 sed "s|\${NAMESPACE}|<namespace>|g" manifests/11-nginx-service.yaml | kubectl apply -f -
 sed "s|\${NAMESPACE}|<namespace>|g" manifests/20-sidecar-registry-only.yaml | kubectl apply -f -
-sed "s|\${NAMESPACE}|<namespace>|g" manifests/21-serviceentry-forgejo.yaml | kubectl apply -f -
+sed -e "s|\${NAMESPACE}|<namespace>|g" \
+    -e "s|\${ALLOWED_HOST}|<host>|g" \
+    -e "s|\${ALLOWED_PORT}|<port>|g" \
+    manifests/21-serviceentry-forgejo.yaml | kubectl apply -f -
 kubectl -n <namespace> rollout status deployment/nginx
 kubectl -n <namespace> get deployment,service,sidecar,serviceentry
 ```
 
-**Hinweis:** `git.gmk.lan:3300` ist die interne Forgejo-Instanz dieses
-Setups. Für ein eigenes freizugebenes Ziel `manifests/21-serviceentry-forgejo.yaml`
-(Host, Port, Protokoll) entsprechend anpassen oder die Datei löschen, wenn
-keine Ausnahme benötigt wird.
+**Hinweis:** Für ein anderes Protokoll als TLS
+`manifests/21-serviceentry-forgejo.yaml` anpassen. Wird gar keine Ausnahme
+benötigt, die Datei löschen.
 
 **Hinweis:** Wird ein bereits existierender Namespace verwendet, muss dieser
 das Label `istio-injection: enabled` tragen (bzw. Sidecar-Injection
@@ -128,13 +146,19 @@ Teil des Meshes sind — ohne Sidecar greift `REGISTRY_ONLY` gar nicht erst.
 ## Test ausführen
 
 ```bash
-./run.sh                         # Standard-Namespace: egress-lockdown-demo
-./run.sh mein-namespace          # eigenen Namespace verwenden
+./run.sh [namespace] [host] [port]
+
+./run.sh                                         # egress-lockdown-demo, git.gmk.lan:3300
+./run.sh mein-namespace                          # eigener Namespace
+./run.sh egress-lockdown-demo codeberg.org 443   # eigenes freigegebenes Ziel
 ```
+
+Host und Port müssen dieselben sein wie bei `install.sh`. Sonst prüft Test 3
+ein Ziel, für das kein `ServiceEntry` existiert.
 
 Startet einen Test-Client-Pod, der nacheinander den internen `nginx`-Service,
 den gesperrten `http://github.com/` und den per `ServiceEntry` erlaubten
-`https://git.gmk.lan:3300/` aufruft.
+`https://<host>:<port>/` aufruft.
 
 Führt intern aus (Platzhalter aus `test/client-pod.yaml` werden per `sed`
 ersetzt):
@@ -144,7 +168,7 @@ sed -e "s|\${POD_NAME}|<generierter-name>|g" \
     -e "s|\${NAMESPACE}|<namespace>|g" \
     -e "s|\${INTERNAL_TARGET}|http://nginx.<namespace>.svc.cluster.local/|g" \
     -e "s|\${EXTERNAL_TARGET}|http://github.com/|g" \
-    -e "s|\${ALLOWED_EXTERNAL_TARGET}|https://git.gmk.lan:3300/|g" \
+    -e "s|\${ALLOWED_EXTERNAL_TARGET}|https://<host>:<port>/|g" \
     test/client-pod.yaml | kubectl apply -f -
 
 kubectl -n <namespace> wait --for=jsonpath='{.status.phase}'=Succeeded pod/<generierter-name> --timeout=90s
@@ -155,11 +179,11 @@ kubectl -n <namespace> delete pod <generierter-name>
 Erwartete Ausgabe (gekürzt):
 
 ```
-=== Test 1: interner Aufruf im Cluster (http://nginx.egress-lockdown-demo.svc.cluster.local/) ===
+=== Test 1: interner Aufruf im Cluster (http://nginx.egress-lockdown-demo.svc.cluster.local./) ===
 Status: 200
 
 === Test 2: externer Aufruf ausserhalb des Clusters (http://github.com/) ===
-Status/Fehler: FAIL
+Status/Fehler: 000
 
 === Test 3: per ServiceEntry erlaubter externer Aufruf (https://git.gmk.lan:3300/) ===
 Status/Fehler: 200
@@ -169,7 +193,7 @@ Status/Fehler: 200
 ==> Erlaubter externer Aufruf erfolgreich (erwartet: ServiceEntry gibt genau dieses Ziel frei, Status 200).
 ```
 
-Der genaue Status von Test 3 hängt von der Forgejo-Instanz ab (z. B. auch
+Der genaue Status von Test 3 hängt vom freigegebenen Ziel ab (z. B. auch
 ein Redirect); entscheidend ist nur, dass **irgendein** HTTP-Status statt
 eines Verbindungsfehlers zurückkommt.
 
@@ -204,20 +228,21 @@ nicht.
   kubectl get serviceentry -A
   ```
 
-Schlägt dagegen **Test 3** (`git.gmk.lan:3300`) fehl, obwohl `github.com`
+Schlägt dagegen **Test 3** (freigegebener Host) fehl, obwohl `github.com`
 korrekt blockiert wird:
 
 - **`ServiceEntry` fehlt, falscher Namespace oder falscher Host/Port.**
-  Prüfen mit:
+  `install.sh` und `run.sh` müssen mit demselben Host und Port aufgerufen
+  werden. Prüfen mit:
   ```bash
-  kubectl -n <namespace> get serviceentry forgejo-git-gmk-lan -o yaml
+  kubectl -n <namespace> get serviceentry allowed-external-host -o yaml
   ```
-- **`git.gmk.lan` ist vom Cluster aus nicht auflösbar oder nicht
+- **Der Host ist vom Cluster aus nicht auflösbar oder nicht
   erreichbar** (privater/interner DNS-Name, z. B. nur im Heimnetz gültig).
   Das ist ein Netzwerk-/DNS-Problem außerhalb von Istio, nicht der
   `Sidecar`-Policy. Prüfen mit:
   ```bash
-  kubectl -n <namespace> exec <client-pod> -c client -- nslookup git.gmk.lan
+  kubectl -n <namespace> exec <client-pod> -c client -- nslookup <host>
   ```
 - **Konfiguration noch nicht propagiert**, siehe oben — kurz warten und
   `./run.sh` erneut ausführen.

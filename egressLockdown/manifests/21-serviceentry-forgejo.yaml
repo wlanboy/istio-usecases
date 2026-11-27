@@ -1,19 +1,20 @@
 # Gezielte Ausnahme vom Egress-Lockdown (manifests/20-sidecar-registry-only.yaml):
-# registriert git.gmk.lan:3300 (Forgejo) in Istios Service-Registry, damit
+# registriert ${ALLOWED_HOST}:${ALLOWED_PORT} in Istios Service-Registry, damit
 # REGISTRY_ONLY diesen einen externen Host durchlaesst. Alle anderen
 # Cluster-externen Hosts bleiben weiterhin blockiert, da fuer sie kein
-# ServiceEntry existiert.
-apiVersion: networking.istio.io/v1beta1
+# ServiceEntry existiert. Host und Port setzt install.sh (Default:
+# git.gmk.lan:3300, die interne Forgejo-Instanz).
+apiVersion: networking.istio.io/v1
 kind: ServiceEntry
 metadata:
-  name: forgejo-git-gmk-lan
+  name: allowed-external-host
   namespace: ${NAMESPACE}
 spec:
   hosts:
-    - git.gmk.lan
+    - ${ALLOWED_HOST}
   location: MESH_EXTERNAL
   resolution: DNS
   ports:
-    - number: 3300
+    - number: ${ALLOWED_PORT}
       name: https
       protocol: TLS
