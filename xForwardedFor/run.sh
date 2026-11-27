@@ -7,7 +7,10 @@ POD_TEMPLATE="${SCRIPT_DIR}/test/curl-pod.yaml"
 NAMESPACE="${1:-xff-demo}"
 XFF_VALUE="${2:-203.0.113.42}"
 POD_NAME="xff-curltest-$(date +%s)"
-TARGET="http://xff-demo-gateway.${NAMESPACE}.svc.cluster.local/"
+# Punkt am Ende: absoluter Name, die Suchdomains aus resolv.conf werden uebersprungen.
+# Sonst scheitert curl (musl) z. B. in kind mit vererbter Host-Suchdomain an einer
+# Suchdomain-Anfrage, die ueber den Istio-DNS-Proxy fehlschlaegt (curl-Exit-Code 6).
+TARGET="http://xff-demo-gateway.${NAMESPACE}.svc.cluster.local./"
 
 echo "==> Sende Request über das Gateway mit vorgetäuschtem 'X-Forwarded-For: ${XFF_VALUE}'"
 
