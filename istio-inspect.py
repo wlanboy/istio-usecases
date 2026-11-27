@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zeigt fuer einen Namespace, was per Istio exponiert ist: Gateways, Hosts,
 VirtualServices, DestinationRules (inkl. TLS), ServiceEntries, PeerAuthentication
-und den Sidecar-Sync-Status. Nutzt nur die Python-Standardbibliothek (ab 3.9) und
+und den Sidecar-Sync-Status. Nutzt nur die Python-Standardbibliothek (ab 3.11) und
 `oc` oder `kubectl`; istiocli.py muss im selben Verzeichnis liegen.
 
 Ist `istioctl` im PATH, kommt der Sync-Status aus `istioctl proxy-status` und am Ende

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Healthcheck fuer eine Istio-Installation: istiod, CRDs, Webhooks, Gateways,
 istio-cni/ztunnel, Zertifikatslaufzeiten, Proxy-Sync und Sidecar-Injection.
-Nutzt nur die Python-Standardbibliothek (ab 3.9) und `oc` bzw. `kubectl`; istioctl
+Nutzt nur die Python-Standardbibliothek (ab 3.11) und `oc` bzw. `kubectl`; istioctl
 wird nicht benoetigt, das Skript laeuft daher auch unter Windows mit oc.exe.
 istiocli.py muss im selben Verzeichnis liegen. Der Proxy-Sync-Status wird per `exec` in istiod ueber
 `pilot-discovery request GET /debug/syncz` gelesen (RBAC-Recht `pods/exec` im

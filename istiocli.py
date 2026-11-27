@@ -1,6 +1,6 @@
 """Gemeinsame Hilfsfunktionen fuer istio-healthcheck.py und istio-inspect.py.
 
-Nur Python-Standardbibliothek (ab 3.9). Externe Befehle (oc, kubectl, istioctl) laufen
+Nur Python-Standardbibliothek (ab 3.11). Externe Befehle (oc, kubectl, istioctl) laufen
 mit Timeout und UTF-8-Dekodierung, damit das unter Windows mit oc.exe genauso funktioniert.
 """
 
