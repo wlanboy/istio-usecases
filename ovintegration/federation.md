@@ -8,7 +8,7 @@ eigene Kontrollebene (`istiod`), ihre eigene Sub-CA und ihre eigene administrati
 explizit freigegebene Services werden fuer die Gegenseite ueberhaupt sichtbar.
 
 Die Architekturentscheidung *warum* hier Mesh Federation (statt Multi-Primary oder
-Primary-Remote) die richtige Wahl ist, wurde bereits in [`istio-multi-cloud.md`](../istio-multi-cloud.md)
+Primary-Remote) die richtige Wahl ist, wurde bereits in [`istio-multi-cloud.md`](istio-multi-cloud.md)
 ausfuehrlich hergeleitet (Governance ueber explizite Export-/Import-Regeln statt automatischem,
 default-allow Service-Merge; kein API-Server-Zugriff der Gegenseite noetig). Dieses Dokument
 wiederholt diese Herleitung nicht, sondern macht sie fuer die konkrete Kombination
@@ -392,7 +392,7 @@ eigentlichen Anwendungsverkehr ist das bewusst **nicht** automatisiert:
 ```bash
 # Mesh-weit STRICT mTLS, beide Cluster
 cat <<'EOF' | oc-openshift apply -f -
-apiVersion: security.istio.io/v1beta1
+apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
   name: default
@@ -403,7 +403,7 @@ spec:
 EOF
 
 cat <<'EOF' | kubectl-gke apply -f -
-apiVersion: security.istio.io/v1beta1
+apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
   name: default
@@ -503,7 +503,7 @@ selbstsignierte CA; dafuer zusaetzlich `rollout restart deployment/istiod` auf b
 
 ## Weiterfuehrend
 
-- [`istio-multi-cloud.md`](../istio-multi-cloud.md): die Architekturentscheidung
+- [`istio-multi-cloud.md`](istio-multi-cloud.md): die Architekturentscheidung
   (Multi-Primary/Primary-Remote/Federation) und das generische Netzwerk-/Trust-Modell, auf dem
   dieses Dokument aufbaut.
 - [`readme.md`](readme.md) / [`readme-googlecloud.md`](readme-googlecloud.md): die beiden

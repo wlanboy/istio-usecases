@@ -14,7 +14,7 @@ dieselbe `meshID` und dieselbe Trust-Domain. Services mit identischem Namespace 
 
 ## Wann dieses Dokument statt `federation.md`
 
-Die Architekturentscheidung wurde bereits in [`istio-multi-cloud.md`](../istio-multi-cloud.md)
+Die Architekturentscheidung wurde bereits in [`istio-multi-cloud.md`](istio-multi-cloud.md)
 in der Vergleichstabelle "Multi-Primary, Primary-Remote oder Mesh Federation" hergeleitet und
 dort explizit **gegen** Multi-Primary fuer den Fall "gezielt ausgewaehlte Dienste sichtbar,
 Rest strikt isoliert" entschieden, weil Multi-Primary standardmaessig **default-allow** ist:
@@ -324,8 +324,8 @@ kubectl-gke -n istio-system logs deploy/istiod | grep -i "adding cluster\|remote
 Ohne diesen Schritt beobachtet jede Kontrollebene **alle** Namespaces der Gegenseite. Um das auf
 bewusst freigegebene Namespaces einzuschraenken, ein Label vergeben und beide `istiod` per
 `meshConfig.discoverySelectors` darauf einschraenken
-([Discovery selectors in Istio 1.10](https://tetrate.io/blog/discovery-selectors),
-[Istio-Blog: discovery selectors](https://istio.io/latest/blog/2021/discovery-selectors/)):
+([Istio-Doku: Configuration Scoping, DiscoverySelectors](https://istio.io/latest/docs/ops/configuration/mesh/configuration-scoping/#discoveryselectors),
+[MeshConfig-Referenz: `discoverySelectors`](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/#MeshConfig-discovery_selectors)):
 
 ```bash
 oc-openshift label namespace ovintegration-demo multicluster=shared
@@ -492,7 +492,7 @@ diese drei Werte erneut `helm upgrade` ausfuehren.
 
 ## Weiterfuehrend
 
-- [`istio-multi-cloud.md`](../istio-multi-cloud.md): die Architekturentscheidung
+- [`istio-multi-cloud.md`](istio-multi-cloud.md): die Architekturentscheidung
   (Multi-Primary/Primary-Remote/Federation), inkl. der Begruendung, warum Federation fuer reine
   Teil-Service-Freigaben meist die bessere Wahl ist.
 - [`federation.md`](federation.md): die Alternative mit Default-Deny-Governance statt
@@ -503,6 +503,6 @@ diese drei Werte erneut `helm upgrade` ausfuehren.
   offizielle Referenz fuer die hier verwendeten Schritte.
 - [Verify the installation](https://istio.io/latest/docs/setup/install/multicluster/verify/):
   Quelle des HelloWorld-Tests in "Testen".
-- [Discovery selectors in Istio 1.10](https://tetrate.io/blog/discovery-selectors),
-  [Istio-Blog: discovery selectors](https://istio.io/latest/blog/2021/discovery-selectors/):
+- [Istio-Doku: Configuration Scoping, DiscoverySelectors](https://istio.io/latest/docs/ops/configuration/mesh/configuration-scoping/#discoveryselectors),
+  [MeshConfig-Referenz: `discoverySelectors`](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/#MeshConfig-discovery_selectors):
   Hintergrund zu Schritt 5.

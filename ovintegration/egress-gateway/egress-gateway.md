@@ -397,9 +397,9 @@ Test, ohne den Gateway selbst anzufassen. Ein Wegwerf-Pod in `istio-egress` unte
 namespaceweiten Firewall:
 
 ```bash
-oc -n istio-egress run fw-test --rm -i --restart=Never --image=curlimages/curl:8.11.0 \
+oc -n istio-egress run fw-test --rm -i --restart=Never --image=curlimages/curl:8.23.0 \
   --command -- curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://github.com
-oc -n istio-egress run fw-test --rm -i --restart=Never --image=curlimages/curl:8.11.0 \
+oc -n istio-egress run fw-test --rm -i --restart=Never --image=curlimages/curl:8.23.0 \
   --command -- curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://api.github.com
 ```
 

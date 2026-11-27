@@ -2,7 +2,7 @@
 
 Dieses Dokument beschreibt, wie zwei komplett getrennte Kubernetes-Cluster
 verbunden werden: ein OpenShift-Cluster mit **Open-Source-Istio** (siehe
-[`ovintegration/readme.md`](ovintegration/readme.md), **nicht** der
+[`readme.md`](readme.md), **nicht** der
 Red-Hat-Operator "OpenShift Service Mesh") und ein GKE-Cluster in der Google
 Cloud. Ziel ist, dass gezielt ausgewählte Dienste wechselseitig erreichbar sind,
 während alle übrigen internen Dienste strikt isoliert bleiben. Nichts wird
@@ -14,7 +14,7 @@ Es geht bewusst nicht um Befehle (`kubectl`/`istioctl`), sondern um
 Architekturentscheidungen, Voraussetzungen und die Reihenfolge der Tätigkeiten vor
 und während der eigentlichen Istio-Konfiguration. Die konkreten Kommandos für
 genau diese Kombination (OpenShift + GKE, Open-Source-Istio, Mesh Federation)
-stehen in [`ovintegration/federation.md`](ovintegration/federation.md); dieses
+stehen in [`federation.md`](federation.md); dieses
 Dokument liefert dafür die *Warum*-Herleitung.
 
 ## Architekturentscheidung: warum hier nur "Multi-Network" infrage kommt
@@ -32,7 +32,7 @@ Für den Fall "OpenShift + GKE" ist die Netzwerk-Frage bereits entschieden:
   Rechenzentrum oder eine andere Cloud) und einer GCP-VPC praktisch nie gegeben.
   OpenShift wählt seine Pod-/Service-CIDRs beim Cluster-Setup unabhängig von der
   GKE-VPC, und OVN-Kubernetes als Standard-SDN (siehe
-  [`ovintegration/readme.md`](ovintegration/readme.md)) routet ohnehin nicht über
+  [`readme.md`](readme.md)) routet ohnehin nicht über
   Cluster-Grenzen hinweg.
 - Multi-Network akzeptiert genau das: überlappende IP-Bereiche, kein direkter
   Pod-Zugriff über Cluster-Grenzen hinweg, stattdessen vermittelt ein dediziertes
@@ -66,8 +66,8 @@ Cross-Cluster-Failover ohne manuelle Konfiguration funktioniert. Einschränken
 lässt sich das nur über `discoverySelectors` in der `MeshConfig`, einen
 mesh-weiten, zentral gepflegten Schalter, der ganze Namespaces von der Beobachtung
 ausschließt
-([Discovery selectors in Istio 1.10](https://tetrate.io/blog/discovery-selectors),
-[Istio-Blog: discovery selectors](https://istio.io/latest/blog/2021/discovery-selectors/)).
+([Istio-Doku: Configuration Scoping, DiscoverySelectors](https://istio.io/latest/docs/ops/configuration/mesh/configuration-scoping/#discoveryselectors),
+[MeshConfig-Referenz: `discoverySelectors`](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/#MeshConfig-discovery_selectors)).
 Das ist Namespace-, nicht Service-granular, und das Modell bleibt default-allow.
 Ein neuer Namespace ohne passenden Selector, oder ein Service, dessen Name
 versehentlich mit einem internen Dienst der Gegenseite kollidiert, wird
@@ -100,7 +100,7 @@ Obwohl eine Seite OpenShift ist, verwendet dieses Dokument bewusst
 **Open-Source-Istio** und den Upstream-Controller
 [openshift-service-mesh/federation](https://github.com/openshift-service-mesh/federation)
 (trotz des Namens auf jedem Istio-Mesh lauffähig, nicht nur auf OpenShift). Dieselbe
-Entscheidung wie in [`ovintegration/readme.md`](ovintegration/readme.md). Red Hats
+Entscheidung wie in [`readme.md`](readme.md). Red Hats
 Produkt "OpenShift Service Mesh" bietet dasselbe Federation-Prinzip nativ und mit
 Vendor-Support als eigenes Feature an
 (`ServiceMeshPeer`/`ExportedServiceMeshSet`/`ImportedServiceSet`,
@@ -229,7 +229,7 @@ und `130.211.0.0/22` erlauben
 Auf der OpenShift-Seite übernimmt bevorzugt eine **OpenShift Route**
 (TLS-Passthrough, `ingressType: openshift-router` beim Federation-Controller) die
 Exposition - kein zusätzlicher `LoadBalancer`-Service nötig, siehe
-[`ovintegration/federation.md`](ovintegration/federation.md) für die konkreten
+[`federation.md`](federation.md) für die konkreten
 Manifeste. Ist die Route nicht öffentlich erreichbar (On-Prem-Fall), wird sie
 stattdessen ausschließlich über die private VPN-Tunnel-Adresse aus Schritt 1
 angesprochen, niemals über eine zusätzliche Portfreigabe nach außen.
