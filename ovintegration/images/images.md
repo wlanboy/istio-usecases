@@ -1,7 +1,7 @@
-# Container-Images fuer eine Offline-Istio-Installation
+# Container-Images für eine Offline-Istio-Installation
 
-Das Setup in diesem Ordner laeuft im Sidecar-Modus mit `istio-cni`, `istiod` und Ingress-Gateway,
-installiert ueber die Helm-Charts `base`, `cni`, `istiod` und `gateway`. Dafuer braucht man drei Images:
+Das Setup in diesem Ordner läuft im Sidecar-Modus mit `istio-cni`, `istiod` und Ingress-Gateway,
+installiert über die Helm-Charts `base`, `cni`, `istiod` und `gateway`. Dafür braucht man drei Images:
 
 | Image         | Verwendet von                                                                 |
 |---------------|-------------------------------------------------------------------------------|
@@ -9,7 +9,7 @@ installiert ueber die Helm-Charts `base`, `cni`, `istiod` und `gateway`. Dafuer 
 | `proxyv2`     | Sidecars in allen App-Pods und das Ingress-Gateway. Der Gateway-Chart setzt `image: auto`, der Injector ersetzt das durch `proxyv2` |
 | `install-cni` | `istio-cni-node`-DaemonSet in `kube-system`                                   |
 
-`ztunnel` braucht man nur fuer den Ambient-Modus. Der Chart `istio/base` enthaelt nur CRDs und
+`ztunnel` braucht man nur für den Ambient-Modus. Der Chart `istio/base` enthält nur CRDs und
 Rollen, aber keine Images.
 
 Die Images liegen upstream unter `docker.io/istio`. Neuere Charts zeigen per Default auf
@@ -53,7 +53,7 @@ docker tag  docker.io/istio/install-cni:${ISTIO_VERSION} ${DST_HUB}/install-cni:
 docker push ${DST_HUB}/install-cni:${ISTIO_VERSION}
 ```
 
-Optional fuer Ambient:
+Optional für Ambient:
 
 ```bash
 docker pull docker.io/istio/ztunnel:${ISTIO_VERSION}
@@ -61,12 +61,12 @@ docker tag  docker.io/istio/ztunnel:${ISTIO_VERSION} ${DST_HUB}/ztunnel:${ISTIO_
 docker push ${DST_HUB}/ztunnel:${ISTIO_VERSION}
 ```
 
-Fuer die Distroless-Variante haengt man `-distroless` an den Tag, also
+Für die Distroless-Variante hängt man `-distroless` an den Tag, also
 `proxyv2:${ISTIO_VERSION}-distroless`, und setzt bei der Installation `global.variant=distroless`.
 
 ### Air Gap ohne direkte Verbindung zur Registry
 
-`docker pull` wie oben, dann als Tarball uebertragen:
+`docker pull` wie oben, dann als Tarball übertragen:
 
 ```bash
 docker save -o istio-${ISTIO_VERSION}.tar \
@@ -79,7 +79,7 @@ docker load -i istio-${ISTIO_VERSION}.tar
 # danach tag + push wie oben
 ```
 
-Docker speichert bei `pull` nur die Plattform des eigenen Rechners. Fuer Cluster mit anderer
+Docker speichert bei `pull` nur die Plattform des eigenen Rechners. Für Cluster mit anderer
 Architektur, etwa arm64-Nodes, nimmt man `docker pull --platform linux/arm64` oder kopiert alle
 Architekturen mit `skopeo copy --all docker://${SRC_HUB}/pilot:${ISTIO_VERSION} docker://${DST_HUB}/pilot:${ISTIO_VERSION}`.
 
@@ -98,8 +98,8 @@ ins Offline-Netz kopieren und bei `helm upgrade` statt `istio/<chart>` den Datei
 
 ## Installation gegen die private Registry
 
-`global.hub` und `global.tag` muessen bei `cni` und `istiod` gesetzt sein. Die Werte von `istiod`
-gelten auch fuer injizierte Sidecars und fuer das Gateway, das seine Images ueber den Injector
+`global.hub` und `global.tag` müssen bei `cni` und `istiod` gesetzt sein. Die Werte von `istiod`
+gelten auch für injizierte Sidecars und für das Gateway, das seine Images über den Injector
 bekommt.
 
 ```bash
@@ -126,11 +126,11 @@ Braucht die Registry Credentials, kommt `--set global.imagePullSecrets[0]=<secre
 Das Secret muss in `istio-system`, `kube-system` und in jedem App-Namespace mit Sidecar-Injection
 existieren.
 
-## Pruefen
+## Prüfen
 
 ```bash
 oc get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{"\n"}{end}{range .spec.initContainers[*]}{.image}{"\n"}{end}{end}' \
   | grep istio | sort -u
 ```
 
-Alle Eintraege muessen mit `${DST_HUB}` beginnen.
+Alle Einträge müssen mit `${DST_HUB}` beginnen.

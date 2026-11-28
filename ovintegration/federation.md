@@ -1,66 +1,66 @@
 # Mesh Federation zwischen OpenShift und Google Cloud (GKE)
 
-Dieses Dokument baut auf zwei bereits laufenden, unabhaengigen Istio-Installationen auf:
+Dieses Dokument baut auf zwei bereits laufenden, unabhängigen Istio-Installationen auf:
 [`readme.md`](readme.md) (Open-Source-Istio auf OpenShift/OVN-Kubernetes) und
 [`readme-googlecloud.md`](readme-googlecloud.md) (dieselbe Istio-Version auf GKE Standard). Es
-verbindet beide zu **zwei eigenstaendigen Meshes mit Mesh Federation**: jede Seite behaelt ihre
+verbindet beide zu **zwei eigenständigen Meshes mit Mesh Federation**: jede Seite behält ihre
 eigene Kontrollebene (`istiod`), ihre eigene Sub-CA und ihre eigene administrative Hoheit. Nur
-explizit freigegebene Services werden fuer die Gegenseite ueberhaupt sichtbar.
+explizit freigegebene Services werden für die Gegenseite überhaupt sichtbar.
 
 Die Architekturentscheidung *warum* hier Mesh Federation (statt Multi-Primary oder
 Primary-Remote) die richtige Wahl ist, wurde bereits in [`istio-multi-cloud.md`](istio-multi-cloud.md)
-ausfuehrlich hergeleitet (Governance ueber explizite Export-/Import-Regeln statt automatischem,
-default-allow Service-Merge; kein API-Server-Zugriff der Gegenseite noetig). Dieses Dokument
-wiederholt diese Herleitung nicht, sondern macht sie fuer die konkrete Kombination
-OpenShift + GKE mit **eigenen Sub-CAs** und den tatsaechlichen Kommandos umsetzbar.
+ausführlich hergeleitet (Governance über explizite Export-/Import-Regeln statt automatischem,
+default-allow Service-Merge; kein API-Server-Zugriff der Gegenseite nötig). Dieses Dokument
+wiederholt diese Herleitung nicht, sondern macht sie für die konkrete Kombination
+OpenShift + GKE mit **eigenen Sub-CAs** und den tatsächlichen Kommandos umsetzbar.
 
 ## Reifegrad-Hinweis
 
 Der hier verwendete Federation-Controller [`openshift-service-mesh/federation`](https://github.com/openshift-service-mesh/federation)
 ist ein junges Community-Projekt (Teil des OpenShift-Service-Mesh-3/Sail-Umfelds), **kein**
-GA-Produkt: kein GitHub-Release/Tag vorhanden, Stand dieser Pruefung (September 2026) letzter
+GA-Produkt: kein GitHub-Release/Tag vorhanden, Stand dieser Prüfung (September 2026) letzter
 Commit auf `master` am 2025-03-20 (`255ad0c`), Controller-Image
-`quay.io/maistra-dev/federation-controller:latest` mit demselben Build-Datum. Fuer diesen
-Demo-Usecase unproblematisch, vor jedem produktiven Einsatz aber explizit pruefen, ob das
-Projekt zwischenzeitlich weitergefuehrt/ersetzt wurde. Empfehlung: Chart nicht von `master`,
+`quay.io/maistra-dev/federation-controller:latest` mit demselben Build-Datum. Für diesen
+Demo-Usecase unproblematisch, vor jedem produktiven Einsatz aber explizit prüfen, ob das
+Projekt zwischenzeitlich weitergeführt/ersetzt wurde. Empfehlung: Chart nicht von `master`,
 sondern von einem gepinnten Commit-SHA klonen (siehe Installation).
 
 ## Trust-Modell: gemeinsame Root-CA, zwei eigene Sub-CAs
 
-Der Controller bringt **keinen** Mechanismus mit, um Trust-Bundles zwischen zwei unabhaengig
+Der Controller bringt **keinen** Mechanismus mit, um Trust-Bundles zwischen zwei unabhängig
 verwurzelten CAs auszutauschen. Wörtlich aus dem Projekt-README:
 
 > "This controller does not provide any mechanism to share trust bundles between meshes using
 > different CAs. It can only enable mTLS communication between meshes when all clusters use the
 > same root CA or use SPIRE with enabled trust bundle federation."
 
-"Eigene Sub-CAs" (Plural, wie gewuenscht) und trotzdem funktionierendes cross-Mesh-mTLS ueber
-diesen Controller schliessen sich also nicht aus, muessen aber richtig zusammengesetzt werden:
+"Eigene Sub-CAs" (Plural, wie gewünscht) und trotzdem funktionierendes cross-Mesh-mTLS über
+diesen Controller schließen sich also nicht aus, müssen aber richtig zusammengesetzt werden:
 **ein gemeinsamer Root, zwei eigene Intermediates** - Option 1 aus der Trust-Tabelle in
 `istio-multi-cloud.md`. Jede Seite bekommt eine eigene Sub-CA mit eigenem Signing-Key (eigene
-Rotation, eigene Kompromittierungs-Blast-Radius), beide haengen aber am selben Root-Zertifikat.
-Das ist keine Ausweich-Loesung, sondern das vom Projekt selbst vorgesehene Modell (siehe
+Rotation, eigene Kompromittierungs-Blast-Radius), beide hängen aber am selben Root-Zertifikat.
+Das ist keine Ausweich-Lösung, sondern das vom Projekt selbst vorgesehene Modell (siehe
 `examples/README.md` im Federation-Repo, Abschnitt "Common root and trust domain").
 
 **Wirklich getrennte Roots** (kein gemeinsamer Vertrauensanker) sind mit diesem Controller nur
-ueber SPIRE + Trust-Domain-Federation moeglich (`examples/spire/` im Repo) - deutlich mehr
+über SPIRE + Trust-Domain-Federation möglich (`examples/spire/` im Repo) - deutlich mehr
 Betriebsaufwand (eigener SPIRE-Server, Workload-Attestation) und nicht Teil dieses Dokuments.
 
 ## Voraussetzungen
 
-- OpenShift-Seite: `readme.md` vollstaendig durchgelaufen (`istiod` laeuft mit
+- OpenShift-Seite: `readme.md` vollständig durchgelaufen (`istiod` läuft mit
   `pilot.cni.enabled=true`), Cluster-Admin-Rechte.
-- GKE-Seite: `readme-googlecloud.md` vollstaendig durchgelaufen (GKE **Standard**, nicht
-  Autopilot, siehe dortige Begruendung), Cluster-Admin-Rechte.
+- GKE-Seite: `readme-googlecloud.md` vollständig durchgelaufen (GKE **Standard**, nicht
+  Autopilot, siehe dortige Begründung), Cluster-Admin-Rechte.
 - `openssl`, `helm` >= 3.x, `git`, `kubectl`/`oc` mit Kontext auf beide Cluster gleichzeitig
-  verfuegbar (in den Beispielen unten als `oc-openshift`/`kubectl-gke`/`helm-openshift`/`helm-gke`
+  verfügbar (in den Beispielen unten als `oc-openshift`/`kubectl-gke`/`helm-openshift`/`helm-gke`
   bezeichnet, analog zu den `keast`/`kwest`-Aliases im Federation-Repo).
-- Beide Federation-Gateways muessen von der jeweils anderen Seite aus erreichbar sein: die
+- Beide Federation-Gateways müssen von der jeweils anderen Seite aus erreichbar sein: die
   OpenShift-Route (automatisch unter der Apps-Wildcard-Domain, siehe Schritt 3) und die externe
-  IP des GKE-`LoadBalancer`-Service. Sitzt die OpenShift-Seite hinter keinem oeffentlich
-  erreichbaren Router (z. B. On-Prem ohne Cloud-LB), gilt dieselbe Netzwerk-Ueberlegung
+  IP des GKE-`LoadBalancer`-Service. Sitzt die OpenShift-Seite hinter keinem öffentlich
+  erreichbaren Router (z. B. On-Prem ohne Cloud-LB), gilt dieselbe Netzwerk-Überlegung
   (VPN/WireGuard-Tunnel) wie in `istio-multi-cloud.md`, Abschnitt "Das eigentliche Problem:
-  Netzwerk-Konnektivitaet". Sind beide Cluster ohnehin oeffentlich erreichbar (typischer Fall bei
+  Netzwerk-Konnektivität". Sind beide Cluster ohnehin öffentlich erreichbar (typischer Fall bei
   Cloud-gehostetem OpenShift), reicht eine eng gefasste Firewall-Regel plus mTLS.
 
 ## Architektur
@@ -88,7 +88,7 @@ istio-system                                          istio-system
 
 Zentraler Unterschied zu Multi-Primary/Primary-Remote (siehe `istio-multi-cloud.md`): kein
 Cluster braucht Lesezugriff auf den Kubernetes-API-Server der Gegenseite. Die
-Federation-Controller sprechen ausschliesslich per gRPC ueber das Federation-Gateway (Port 15443,
+Federation-Controller sprechen ausschließlich per gRPC über das Federation-Gateway (Port 15443,
 selbes Gateway wie der eigentliche Datenverkehr, per SNI unterschieden).
 
 ## Installation
@@ -123,15 +123,15 @@ nicht geteilter Signing-Key), `ca-cert.pem` (eigenes Sub-CA-Zertifikat), `root-c
 (identisch in beiden, der gemeinsame Anker) und `cert-chain.pem` (`ca-cert.pem` + `root-cert.pem`,
 in dieser Reihenfolge - Istios eigene Konvention, siehe `Makefile.selfsigned.mk`).
 
-**`ca-key.pem` ist das eigentlich Schuetzenswerte hier.** Beide Dateien getrennt aufbewahren
+**`ca-key.pem` ist das eigentlich Schützenswerte hier.** Beide Dateien getrennt aufbewahren
 (z. B. Vault/Secret-Manager je Umgebung), niemals beide Sub-CA-Keys am selben Ort wie den
-Root-Key ablegen, sobald dieses Demo-Setup produktiv naeher betrachtet wird.
+Root-Key ablegen, sobald dieses Demo-Setup produktiv näher betrachtet wird.
 
 ### Schritt 2: Sub-CA in beide bereits laufenden `istiod`-Installationen einspielen
 
 `readme.md`/`readme-googlecloud.md` haben `istiod` bisher **ohne** eigene CA installiert (Istio
 generiert dabei automatisch eine selbstsignierte, pro Installation eigene Root - genau das, was
-Mesh Federation ohne SPIRE nicht ueberbruecken kann). Das muss jetzt nachgeholt werden:
+Mesh Federation ohne SPIRE nicht überbrücken kann). Das muss jetzt nachgeholt werden:
 
 ```bash
 # OpenShift
@@ -156,11 +156,11 @@ kubectl-gke -n istio-system rollout status deployment/istiod --timeout=120s
 `istiod` erkennt das Secret `cacerts` (fester Name, feste Namespace-Erwartung `istio-system`)
 automatisch beim Start und verwendet es statt der selbstsignierten Default-CA
 ([Plugin CA Certificates](https://istio.io/latest/docs/tasks/security/cert-management/plugin-ca-cert/)).
-Bereits laufende Sidecars holen sich neue Zertifikate von ihrer eigenen `istiod` ueber SDS
-innerhalb der normalen Zertifikats-TTL automatisch nach; fuer den Demo-Usecase reicht ein
+Bereits laufende Sidecars holen sich neue Zertifikate von ihrer eigenen `istiod` über SDS
+innerhalb der normalen Zertifikats-TTL automatisch nach; für den Demo-Usecase reicht ein
 `kubectl rollout restart deployment -n ovintegration-demo nginx`, um das sofort zu erzwingen.
 
-Zusaetzlich braucht jede Seite einen eigenen Netzwerk-Namen (fuer die spaeter vom Controller
+Zusätzlich braucht jede Seite einen eigenen Netzwerk-Namen (für die später vom Controller
 erzeugten `ServiceEntry`/`DestinationRule`-Objekte, verhindert dass importierte und lokale
 Instanzen desselben Servicenamens verwechselt werden). Das ist ein `helm upgrade` auf die
 bestehende, bereits laufende `istiod`-Installation, idempotent:
@@ -179,8 +179,8 @@ helm-gke upgrade --install istiod istio/istiod -n istio-system \
 
 ### Schritt 3: Federation-Ingress-Gateway ausrollen
 
-Ein dediziertes, zusaetzliches Gateway pro Cluster, nur fuer Federation-Verkehr (Port 15443,
-TLS Auto-Passthrough) - unabhaengig vom bestehenden `istio-ingressgateway` aus `readme.md`/
+Ein dediziertes, zusätzliches Gateway pro Cluster, nur für Federation-Verkehr (Port 15443,
+TLS Auto-Passthrough) - unabhängig vom bestehenden `istio-ingressgateway` aus `readme.md`/
 `readme-googlecloud.md`. Manifest-Vorlage (auf beiden Clustern strukturell gleich, nur
 `type`/`network` unterscheiden sich):
 
@@ -227,7 +227,7 @@ spec:
               value: openshift-network
 ```
 
-Fuer GKE identisch, aber `type: LoadBalancer` (kein Router davor, muss direkt erreichbar sein,
+Für GKE identisch, aber `type: LoadBalancer` (kein Router davor, muss direkt erreichbar sein,
 siehe `local.ingressType: istio`-Semantik unten) und `topology.istio.io/network`/
 `ISTIO_META_REQUESTED_NETWORK_VIEW` auf `gke-network`:
 
@@ -256,8 +256,8 @@ oc-openshift apply -f manifests-federation/openshift/federation-ingress-gateway.
 kubectl-gke apply -f manifests-federation/gke/federation-ingress-gateway.yaml
 ```
 
-Auf OpenShift wird hier **bewusst noch keine Route angelegt** - das uebernimmt der
-Federation-Controller selbst (naechster Schritt), sofern `ingressType: openshift-router` gesetzt
+Auf OpenShift wird hier **bewusst noch keine Route angelegt** - das übernimmt der
+Federation-Controller selbst (nächster Schritt), sofern `ingressType: openshift-router` gesetzt
 ist. Das ist ein Unterschied zum manuellen Vorgehen in `custom-ca-tls.md`.
 
 ### Schritt 4: Federation-Controller installieren
@@ -271,7 +271,7 @@ cd federation
 git checkout 255ad0cb5f0617fcb1ddb8c1e9ba930b3bc727e1   # Stand September 2026, siehe Reifegrad-Hinweis
 ```
 
-Werte-Datei fuer OpenShift (`values-openshift.yaml`):
+Werte-Datei für OpenShift (`values-openshift.yaml`):
 
 ```yaml
 federation:
@@ -297,7 +297,7 @@ federation:
               export-service: "true"
 ```
 
-Werte-Datei fuer GKE (`values-gke.yaml`):
+Werte-Datei für GKE (`values-gke.yaml`):
 
 ```yaml
 federation:
@@ -324,7 +324,7 @@ federation:
 ```
 
 **Reihenfolge wegen der Henne-Ei-Situation:** die GKE-`LoadBalancer`-IP steht sofort zur
-Verfuegung (kein Controller noetig), die OpenShift-Route wird dagegen erst *vom* OpenShift-seitigen
+Verfügung (kein Controller nötig), die OpenShift-Route wird dagegen erst *vom* OpenShift-seitigen
 Controller beim Start angelegt. Deshalb zuerst OpenShift installieren (mit der schon bekannten
 GKE-IP), danach die dabei entstandene Route auslesen und erst dann GKE installieren:
 
@@ -346,7 +346,7 @@ helm-gke install gke-federation ./chart -n istio-system \
   --set "federation.meshPeers.remotes[0].addresses[0]=${OPENSHIFT_FEDERATION_HOST}"
 ```
 
-Ueberpruefen, dass beide Controller die Peer-Beziehung als verbunden melden:
+Überprüfen, dass beide Controller die Peer-Beziehung als verbunden melden:
 
 ```bash
 oc-openshift -n istio-system logs deploy/openshift-federation-controller | grep -i "connect\|peer"
@@ -362,12 +362,12 @@ exportiert - genau die Regel aus `exportedServiceSet` oben:
 oc-openshift -n ovintegration-demo label service nginx export-service=true
 ```
 
-Der GKE-seitige Controller erhaelt die Aenderung automatisch per gRPC-Subscription und legt
-selbststaendig einen passenden `ServiceEntry` in `ovintegration-demo` an - **es gibt bei diesem
-Controller keinen zusaetzlichen, separaten Import-Schritt** auf der Konsumentenseite. Das ist ein
+Der GKE-seitige Controller erhält die Änderung automatisch per gRPC-Subscription und legt
+selbstständig einen passenden `ServiceEntry` in `ovintegration-demo` an - **es gibt bei diesem
+Controller keinen zusätzlichen, separaten Import-Schritt** auf der Konsumentenseite. Das ist ein
 Unterschied zum generischen Schema in `istio-multi-cloud.md` (dort als eigener Schritt 8
 "Import-Regeln auf der Konsumentenseite" beschrieben): dieser konkrete Controller kennt nur eine
-Export-Allowlist, keine zusaetzliche Import-Allowlist. Governance findet vollstaendig auf der
+Export-Allowlist, keine zusätzliche Import-Allowlist. Governance findet vollständig auf der
 exportierenden Seite statt.
 
 ```bash
@@ -382,8 +382,8 @@ kubectl-gke -n ovintegration-demo label service nginx export-service=true
 
 ### Schritt 6: mTLS und Autorisierung
 
-Der Controller richtet **nur fuer sich selbst** `PeerAuthentication`/`AuthorizationPolicy` ein
-(damit ausschliesslich der jeweils konfigurierte Peer-Controller mit ihm sprechen darf). Fuer den
+Der Controller richtet **nur für sich selbst** `PeerAuthentication`/`AuthorizationPolicy` ein
+(damit ausschließlich der jeweils konfigurierte Peer-Controller mit ihm sprechen darf). Für den
 eigentlichen Anwendungsverkehr ist das bewusst **nicht** automatisiert:
 
 > "Controllers DO NOT enforce any authorization policy at the mesh boundaries [...] it is highly
@@ -414,9 +414,9 @@ spec:
 EOF
 ```
 
-Zusaetzlich, analog zur Empfehlung in `istio-multi-cloud.md` ("Betrieb und Sicherheit"): eine
+Zusätzlich, analog zur Empfehlung in `istio-multi-cloud.md` ("Betrieb und Sicherheit"): eine
 `AuthorizationPolicy` im Zielnamespace, die eingehenden Traffic zum exportierten Service auf die
-erwartete Peer-Identitaet einschraenkt, statt sich allein auf die Sichtbarkeit der Export-Regel zu
+erwartete Peer-Identität einschränkt, statt sich allein auf die Sichtbarkeit der Export-Regel zu
 verlassen.
 
 ## Testen
@@ -440,49 +440,49 @@ endpoint` im GKE-Cluster listet den importierten Endpoint mit Netzwerk-Label
 ## Troubleshooting
 
 **Peer bleibt "not connected", Controller-Logs zeigen TLS-Handshake-Fehler auf Port 15443.**
-Meist unterschiedliche Sub-CAs ohne gemeinsamen Root (Schritt 1 uebersprungen/falsch), oder
+Meist unterschiedliche Sub-CAs ohne gemeinsamen Root (Schritt 1 übersprungen/falsch), oder
 `cacerts`-Secret wurde erst nach dem letzten `istiod`-Start angelegt (Rollout-Restart in Schritt 2
-vergessen). Pruefen mit `openssl verify -CAfile root-cert.pem openshift/ca-cert.pem` und
-`openssl verify -CAfile root-cert.pem gke/ca-cert.pem` - beide muessen `OK` liefern.
+vergessen). Prüfen mit `openssl verify -CAfile root-cert.pem openshift/ca-cert.pem` und
+`openssl verify -CAfile root-cert.pem gke/ca-cert.pem` - beide müssen `OK` liefern.
 
-**OpenShift-Route fuer `federation-ingress-gateway` existiert nicht.** `ingressType` in
+**OpenShift-Route für `federation-ingress-gateway` existiert nicht.** `ingressType` in
 `values-openshift.yaml` steht nicht auf `openshift-router`, oder der Controller-Pod ist noch nicht
-bereit. Pruefen mit `oc-openshift -n istio-system get route -l app=federation-ingress-gateway`
+bereit. Prüfen mit `oc-openshift -n istio-system get route -l app=federation-ingress-gateway`
 und `oc-openshift -n istio-system logs deploy/openshift-federation-controller`.
 
 **Export funktioniert von OpenShift nach GKE, aber nicht umgekehrt.** `remotes[].ingressType` auf
 GKE-Seite kontrolliert, wie ausgehende Verbindungen *zum* OpenShift-Peer behandelt werden
-(SNI-Anpassung fuer den Router), und ist unabhaengig vom eigenen `local.ingressType`. Beide
-Richtungen einzeln in der jeweiligen `values-*.yaml` pruefen - eine korrekte lokale Konfiguration
-sagt nichts ueber die Konfiguration der `remotes`-Sektion aus.
+(SNI-Anpassung für den Router), und ist unabhängig vom eigenen `local.ingressType`. Beide
+Richtungen einzeln in der jeweiligen `values-*.yaml` prüfen - eine korrekte lokale Konfiguration
+sagt nichts über die Konfiguration der `remotes`-Sektion aus.
 
 **`ServiceEntry` wird nicht angelegt, obwohl das Service-Label gesetzt ist.**
 `exportedServiceSet.labelSelectors` matcht das Label nicht (Tippfehler,
 `export-service: "true"` als String, nicht als Boolean), oder der Peer ist laut Schritt 4 noch
 nicht verbunden. Reihenfolge: erst Peer-Verbindung, dann Export-Label, nicht umgekehrt.
 
-**`curl` haengt/Timeout trotz sichtbarem `ServiceEntry`.** `AuthorizationPolicy` im Zielnamespace
+**`curl` hängt/Timeout trotz sichtbarem `ServiceEntry`.** `AuthorizationPolicy` im Zielnamespace
 blockt (siehe Schritt 6 - der Controller autorisiert nur sich selbst, nicht die Anwendung), oder
-die Firewall vor dem GKE-`LoadBalancer` laesst den OpenShift-seitigen Quell-Bereich nicht zu
+die Firewall vor dem GKE-`LoadBalancer` lässt den OpenShift-seitigen Quell-Bereich nicht zu
 (siehe Voraussetzungen).
 
 ## Betrieb und Sicherheit
 
 - Root-CA-Kompromittierung betrifft **beide** Sub-CAs gleichzeitig, trotz getrennter Keys - das
-  ist der Preis fuer "gemeinsamer Root" gegenueber echtem SPIRE-Modell. Root-Key entsprechend
+  ist der Preis für "gemeinsamer Root" gegenüber echtem SPIRE-Modell. Root-Key entsprechend
   isoliert aufbewahren (nicht auf demselben Rechner/Secret-Store wie die Sub-CA-Keys).
   Rotation des Roots betrifft koordiniert beide Cluster, Rotation einer Sub-CA nur die eigene
   Seite.
-- `image.tag: latest` im Chart mangels Releases (siehe Reifegrad-Hinweis) - fuer reproduzierbare
+- `image.tag: latest` im Chart mangels Releases (siehe Reifegrad-Hinweis) - für reproduzierbare
   Deployments den zum geklonten Commit passenden Image-Digest fixieren
   (`quay.io/maistra-dev/federation-controller@sha256:...`, siehe Quay-Tag-API).
 - Die Export-Liste (Schritt 5) ist die eigentliche Sicherheitsgrenze dieses Setups, analog zur
-  Empfehlung in `istio-multi-cloud.md`: review-pflichtig behandeln, regelmaessig gegen tatsaechlich
-  noch benoetigte Eintraege pruefen.
-- Firewall vor dem GKE-`LoadBalancer` so eng wie moeglich fassen (OpenShift-Router-Quell-IPs statt
-  `0.0.0.0/0`), auch wenn mTLS + Peer-Authentifizierung das Gateway bereits zusaetzlich absichern.
+  Empfehlung in `istio-multi-cloud.md`: review-pflichtig behandeln, regelmäßig gegen tatsächlich
+  noch benötigte Einträge prüfen.
+- Firewall vor dem GKE-`LoadBalancer` so eng wie möglich fassen (OpenShift-Router-Quell-IPs statt
+  `0.0.0.0/0`), auch wenn mTLS + Peer-Authentifizierung das Gateway bereits zusätzlich absichern.
 
-## Aufraeumen
+## Aufräumen
 
 ```bash
 helm-openshift uninstall openshift-federation -n istio-system
@@ -498,18 +498,18 @@ oc-openshift -n istio-system delete secret cacerts
 kubectl-gke -n istio-system delete secret cacerts
 ```
 
-Das Entfernen von `cacerts` allein rotiert `istiod` nicht automatisch zurueck auf eine
-selbstsignierte CA; dafuer zusaetzlich `rollout restart deployment/istiod` auf beiden Seiten.
+Das Entfernen von `cacerts` allein rotiert `istiod` nicht automatisch zurück auf eine
+selbstsignierte CA; dafür zusätzlich `rollout restart deployment/istiod` auf beiden Seiten.
 
-## Weiterfuehrend
+## Weiterführend
 
 - [`istio-multi-cloud.md`](istio-multi-cloud.md): die Architekturentscheidung
   (Multi-Primary/Primary-Remote/Federation) und das generische Netzwerk-/Trust-Modell, auf dem
   dieses Dokument aufbaut.
 - [`readme.md`](readme.md) / [`readme-googlecloud.md`](readme-googlecloud.md): die beiden
   Basis-Installationen, die dieses Dokument voraussetzt.
-- [`custom-ca-tls.md`](custom-ca-tls.md): dieselbe "eigene Sub-CA"-Idee, dort fuer die externe
-  Ingress-TLS-Terminierung statt fuer die Mesh-interne Workload-CA - unabhaengige, parallel
+- [`custom-ca-tls.md`](custom-ca-tls.md): dieselbe "eigene Sub-CA"-Idee, dort für die externe
+  Ingress-TLS-Terminierung statt für die Mesh-interne Workload-CA - unabhängige, parallel
   nutzbare Anwendung derselben PKI.
 - [openshift-service-mesh/federation](https://github.com/openshift-service-mesh/federation):
   Projekt-Quelle dieses Dokuments, inkl. `examples/openshift/` (Grundlage der Manifeste oben) und

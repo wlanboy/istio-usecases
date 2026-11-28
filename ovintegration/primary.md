@@ -1,60 +1,60 @@
 # Primary-Primary Service Mesh zwischen OpenShift und Google Cloud (GKE) auf unterschiedlichen Netzwerken
 
 Dieses Dokument baut wie [`federation.md`](federation.md) auf zwei bereits laufenden,
-unabhaengigen Istio-Installationen auf: [`readme.md`](readme.md) (Open-Source-Istio auf
+unabhängigen Istio-Installationen auf: [`readme.md`](readme.md) (Open-Source-Istio auf
 OpenShift/OVN-Kubernetes) und [`readme-googlecloud.md`](readme-googlecloud.md) (dieselbe
 Istio-Version auf GKE Standard). Anders als dort werden beide Seiten hier aber nicht zu zwei
-eigenstaendigen, nur punktuell verbundenen Meshes zusammengeschaltet, sondern zu **einem
+eigenständigen, nur punktuell verbundenen Meshes zusammengeschaltet, sondern zu **einem
 einzigen Mesh mit zwei gleichberechtigten Kontrollebenen** - der Topologie, die die
 Istio-Dokumentation "Multi-Primary on different networks" nennt
 ([Install Multi-Primary on different networks](https://istio.io/latest/docs/setup/install/multicluster/multi-primary_multi-network/)).
-Jeder Cluster behaelt seine eigene, voll funktionsfaehige `istiod`, aber beide teilen sich
+Jeder Cluster behält seine eigene, voll funktionsfähige `istiod`, aber beide teilen sich
 dieselbe `meshID` und dieselbe Trust-Domain. Services mit identischem Namespace und Namen werden
-**automatisch clusterübergreifend zusammengefuehrt** - ohne Export-/Import-Schritt.
+**automatisch clusterübergreifend zusammengeführt** - ohne Export-/Import-Schritt.
 
 ## Wann dieses Dokument statt `federation.md`
 
 Die Architekturentscheidung wurde bereits in [`istio-multi-cloud.md`](istio-multi-cloud.md)
 in der Vergleichstabelle "Multi-Primary, Primary-Remote oder Mesh Federation" hergeleitet und
-dort explizit **gegen** Multi-Primary fuer den Fall "gezielt ausgewaehlte Dienste sichtbar,
-Rest strikt isoliert" entschieden, weil Multi-Primary standardmaessig **default-allow** ist:
+dort explizit **gegen** Multi-Primary für den Fall "gezielt ausgewählte Dienste sichtbar,
+Rest strikt isoliert" entschieden, weil Multi-Primary standardmäßig **default-allow** ist:
 jeder Namespace beider Cluster wird beobachtet, jeder Service mit gleichem Namespace/Namen
-automatisch ueber die Cluster-Grenze zusammengefuehrt. Dieses Dokument existiert trotzdem, weil
-Multi-Primary einen Vorteil bietet, den Federation grundsaetzlich nicht hat: **automatisches,
+automatisch über die Cluster-Grenze zusammengeführt. Dieses Dokument existiert trotzdem, weil
+Multi-Primary einen Vorteil bietet, den Federation grundsätzlich nicht hat: **automatisches,
 transparentes Cross-Cluster-Failover** ohne eigene Export-/Import-Pflege pro Service - sinnvoll,
-wenn beide Cluster tatsaechlich denselben Anwendungs-Bestand redundant betreiben sollen (aktiv-aktiv
-HA ueber Cloud-Grenzen hinweg), nicht nur einzelne Dienste punktuell teilen wollen.
+wenn beide Cluster tatsächlich denselben Anwendungs-Bestand redundant betreiben sollen (aktiv-aktiv
+HA über Cloud-Grenzen hinweg), nicht nur einzelne Dienste punktuell teilen wollen.
 
-**Governance-Konsequenz, falls hier eingesetzt:** ohne Gegenmassnahme ist jeder Service in jedem
-Namespace beider Cluster fuer die jeweils andere Seite sichtbar. Schritt 5 unten
-(`discoverySelectors`) schraenkt das auf explizit markierte Namespaces ein - ist aber ein
+**Governance-Konsequenz, falls hier eingesetzt:** ohne Gegenmaßnahme ist jeder Service in jedem
+Namespace beider Cluster für die jeweils andere Seite sichtbar. Schritt 5 unten
+(`discoverySelectors`) schränkt das auf explizit markierte Namespaces ein - ist aber ein
 zentraler, mesh-weiter Schalter pro Kontrollebene, kein Service-granularer Allowlist-Mechanismus
-wie die Export-Regeln in `federation.md`. Wer eine harte, Service-fuer-Service gepruefte
+wie die Export-Regeln in `federation.md`. Wer eine harte, Service-für-Service geprüfte
 Sichtbarkeitsgrenze braucht, ist mit `federation.md` weiterhin besser bedient.
 
 ## Voraussetzungen
 
-- OpenShift-Seite: `readme.md` vollstaendig durchgelaufen (`istiod` laeuft mit
+- OpenShift-Seite: `readme.md` vollständig durchgelaufen (`istiod` läuft mit
   `pilot.cni.enabled=true`), Cluster-Admin-Rechte.
-- GKE-Seite: `readme-googlecloud.md` vollstaendig durchgelaufen (GKE **Standard**, nicht
+- GKE-Seite: `readme-googlecloud.md` vollständig durchgelaufen (GKE **Standard**, nicht
   Autopilot), Cluster-Admin-Rechte.
 - `openssl`, `helm` >= 3.x, `istioctl` (Release 1.31, passend zu den Helm-Charts aus `readme.md`/
   `readme-googlecloud.md`) sowie `oc`/`kubectl` mit Kontext auf beide Cluster gleichzeitig
-  verfuegbar (unten als `oc-openshift`/`kubectl-gke`/`helm-openshift`/`helm-gke` bezeichnet,
+  verfügbar (unten als `oc-openshift`/`kubectl-gke`/`helm-openshift`/`helm-gke` bezeichnet,
   analog zu `federation.md`).
 - **Beidseitiger Zugriff auf den Kubernetes-API-Server der Gegenseite.** Das ist der zentrale
-  Unterschied zu `federation.md`: Multi-Primary synchronisiert die Service-Registry ueber
+  Unterschied zu `federation.md`: Multi-Primary synchronisiert die Service-Registry über
   sogenannte Remote Secrets - jede Kontrollebene braucht Lesezugriff (List/Watch auf Services,
-  Endpoints, Nodes, Pods) auf den API-Server der Gegenseite. Beide API-Server muessen also vom
+  Endpoints, Nodes, Pods) auf den API-Server der Gegenseite. Beide API-Server müssen also vom
   jeweils anderen Cluster aus erreichbar sein (Netzwerkpfad **und** RBAC), nicht nur die
   East-West-Gateways.
-- Beide East-West-Gateways muessen von der jeweils anderen Seite aus per **direktem L4-Zugriff**
-  erreichbar sein - nicht ueber einen HTTP(S)-Layer-7-Proxy (siehe Architektur-Abschnitt unten,
+- Beide East-West-Gateways müssen von der jeweils anderen Seite aus per **direktem L4-Zugriff**
+  erreichbar sein - nicht über einen HTTP(S)-Layer-7-Proxy (siehe Architektur-Abschnitt unten,
   Warum-nicht-Route). Bei On-Prem-OpenShift ohne Cloud-Load-Balancer bedeutet das: `NodePort`
   plus ein Netzwerkpfad zu den Node-IPs, z. B. der WireGuard-Tunnel aus `istio-multi-cloud.md`,
-  Abschnitt "Das eigentliche Problem: Netzwerk-Konnektivitaet". Bei Cloud-gehostetem OpenShift
+  Abschnitt "Das eigentliche Problem: Netzwerk-Konnektivität". Bei Cloud-gehostetem OpenShift
   (ROSA/ARO/selbstverwaltet auf einer Cloud mit LoadBalancer-Integration) reicht stattdessen ein
-  gewoehnlicher `LoadBalancer`-Service, analog zur GKE-Seite.
+  gewöhnlicher `LoadBalancer`-Service, analog zur GKE-Seite.
 
 ## Architektur
 
@@ -81,19 +81,19 @@ istio-system                                                      istio-system
 
 Zentraler Unterschied zu Mesh Federation: **beide** Kontrollebenen brauchen Lesezugriff auf den
 Kubernetes-API-Server der jeweils anderen Seite (Remote Secret), und Services werden ohne
-expliziten Export-Schritt automatisch zusammengefuehrt, sobald `discoverySelectors` (Schritt 5)
-sie nicht ausschliesst.
+expliziten Export-Schritt automatisch zusammengeführt, sobald `discoverySelectors` (Schritt 5)
+sie nicht ausschließt.
 
-### Warum das East-West-Gateway nicht wie in `federation.md` ueber eine Route laeuft
+### Warum das East-West-Gateway nicht wie in `federation.md` über eine Route läuft
 
 Der Ingress-Gateway in `readme.md` und das Federation-Gateway in `federation.md` funktionieren
-hinter einer OpenShift-Route, weil in beiden Faellen die TLS-SNI, mit der ein Client verbindet,
+hinter einer OpenShift-Route, weil in beiden Fällen die TLS-SNI, mit der ein Client verbindet,
 ein **stabiler, vorher bekannter Hostname** ist (die generierte Route-URL bzw. die vom
 Federation-Controller konfigurierte Peer-Adresse) - genau das, worauf der Router seine
-Passthrough-Weiterleitung stuetzt (SNI muss `spec.host` der Route entsprechen).
+Passthrough-Weiterleitung stützt (SNI muss `spec.host` der Route entsprechen).
 
-Das East-West-Gateway fuer Multi-Primary funktioniert anders: das `Gateway`-Objekt aus Schritt 3
-matcht auf `hosts: ["*.local"]`, und die SNI, mit der der jeweils andere Cluster tatsaechlich
+Das East-West-Gateway für Multi-Primary funktioniert anders: das `Gateway`-Objekt aus Schritt 3
+matcht auf `hosts: ["*.local"]`, und die SNI, mit der der jeweils andere Cluster tatsächlich
 verbindet, ist eine von Envoy intern erzeugte, pro Zielservice wechselnde Zeichenkette (AUTO_PASSTHROUGH-Konvention),
 kein stabiler, extern registrierbarer Hostname. Ein vorgeschalteter Layer-7/Router-Proxy kann
 diese SNI nicht gegen einen festen Route-Host matchen. Die Istio-Dokumentation selbst nennt das
@@ -107,9 +107,9 @@ oder `NodePort`), keine `Route`.
 ### Schritt 1: Root-CA und zwei eigene Sub-CAs
 
 Identisches Vorgehen wie in [`federation.md`](federation.md), Schritt 1 (gemeinsamer Root, zwei
-eigene Intermediates - Option 1 aus der Trust-Tabelle in `istio-multi-cloud.md`). Fuer
+eigene Intermediates - Option 1 aus der Trust-Tabelle in `istio-multi-cloud.md`). Für
 Multi-Primary ist ein gemeinsamer Vertrauensanker nicht nur eine Option, sondern praktisch
-zwingend: automatische Service-Zusammenfuehrung verlangt uebereinstimmende SPIFFE-Identitaeten
+zwingend: automatische Service-Zusammenführung verlangt übereinstimmende SPIFFE-Identitäten
 (`spiffe://cluster.local/ns/<ns>/sa/<sa>`), was einen gemeinsamen Trust-Anchor voraussetzt.
 
 ```bash
@@ -135,7 +135,7 @@ make -f common.mk clean
 Details zu den erzeugten Dateien (`ca-key.pem`, `ca-cert.pem`, `root-cert.pem`,
 `cert-chain.pem`) und zur sicheren Aufbewahrung: siehe `federation.md`, Schritt 1.
 
-### Schritt 2: Sub-CA, Netzwerk-Label und Mesh-Identitaet einspielen
+### Schritt 2: Sub-CA, Netzwerk-Label und Mesh-Identität einspielen
 
 Das `cacerts`-Secret ist identisch zu `federation.md`, Schritt 2:
 
@@ -155,17 +155,17 @@ kubectl-gke create secret generic cacerts -n istio-system \
   --from-file=cert-chain.pem=gke/cert-chain.pem
 ```
 
-Zusaetzlich braucht jede Seite fuer Multi-Primary drei aufeinander abgestimmte Werte
+Zusätzlich braucht jede Seite für Multi-Primary drei aufeinander abgestimmte Werte
 ([Install Multi-Primary on different networks](https://istio.io/latest/docs/setup/install/multicluster/multi-primary_multi-network/)):
 
 - `global.meshID`: **identisch** auf beiden Seiten (`ovintegration-mesh`) - markiert beide
   Kontrollebenen als Teil desselben Mesh.
 - `global.multiCluster.clusterName`: **je Cluster eindeutig** (`openshift`/`gke`) - Istio nutzt
-  das u. a. fuer Locality-Load-Balancing und zur Unterscheidung in Kiali/Zipkin.
+  das u. a. für Locality-Load-Balancing und zur Unterscheidung in Kiali/Zipkin.
 - `global.network`: **je Cluster eindeutig** (`openshift-network`/`gke-network`), wie bereits in
   `federation.md` verwendet.
 
-Zusaetzlich der Namespace-Label `topology.istio.io/network`, den die automatische
+Zusätzlich der Namespace-Label `topology.istio.io/network`, den die automatische
 Multi-Network-Endpoint-Erkennung auswertet:
 
 ```bash
@@ -173,8 +173,8 @@ oc-openshift label namespace istio-system topology.istio.io/network=openshift-ne
 kubectl-gke label namespace istio-system topology.istio.io/network=gke-network
 ```
 
-`helm upgrade` uebernimmt keine vorher gesetzten `--set`-Werte automatisch - alle bereits in
-`readme.md`/`readme-googlecloud.md` gesetzten Flags muessen hier erneut mitgegeben werden:
+`helm upgrade` übernimmt keine vorher gesetzten `--set`-Werte automatisch - alle bereits in
+`readme.md`/`readme-googlecloud.md` gesetzten Flags müssen hier erneut mitgegeben werden:
 
 ```bash
 # OpenShift
@@ -197,8 +197,8 @@ kubectl-gke -n istio-system rollout status deployment/istiod --timeout=120s
 ```
 
 Der `rollout restart` erzwingt, dass `istiod` das neue `cacerts`-Secret sofort verwendet (siehe
-Erklaerung in `federation.md`, Schritt 2). Bereits laufende Sidecars (`nginx` aus `readme.md`/
-`readme-googlecloud.md`) holen sich neue Zertifikate automatisch nach; fuer den Demo-Usecase
+Erklärung in `federation.md`, Schritt 2). Bereits laufende Sidecars (`nginx` aus `readme.md`/
+`readme-googlecloud.md`) holen sich neue Zertifikate automatisch nach; für den Demo-Usecase
 erzwingt `kubectl rollout restart deployment -n ovintegration-demo nginx` das sofort.
 
 ### Schritt 3: East-West-Gateway ausrollen
@@ -209,7 +209,7 @@ einem Rutsch die vier East-West-Ports (15021, 15443, 15012, 15017), das
 `topology.istio.io/network`-Label auf Service **und** Deployment sowie die Env-Variable
 `ISTIO_META_REQUESTED_NETWORK_VIEW`
 ([`gateway`-Chart, `templates/service.yaml`/`templates/deployment.yaml`](https://github.com/istio/istio/blob/release-1.31/manifests/charts/gateway/templates/service.yaml),
-Release 1.31 gegen den Chart-Quellcode geprueft).
+Release 1.31 gegen den Chart-Quellcode geprüft).
 
 ```bash
 # OpenShift: kein Cloud-LB vorausgesetzt (siehe Voraussetzungen), daher NodePort
@@ -228,11 +228,11 @@ kubectl-gke -n istio-system rollout status deployment/istio-eastwestgateway --ti
 ```
 
 Die Standard-`anyuid`-SCC-Gruppenzuweisung aus `readme.md`, Schritt 1
-(`system:serviceaccounts:istio-system`) deckt die ServiceAccount dieses zusaetzlichen Gateways
-bereits ab - keine weitere SCC-Vergabe noetig, anders als beim `istio-cni`-DaemonSet.
+(`system:serviceaccounts:istio-system`) deckt die ServiceAccount dieses zusätzlichen Gateways
+bereits ab - keine weitere SCC-Vergabe nötig, anders als beim `istio-cni`-DaemonSet.
 
 Danach in beiden Clustern das `Gateway`-Objekt anlegen, das dem East-West-Gateway den
-AUTO_PASSTHROUGH-Modus fuer `*.local`-Hosts zuweist (Original:
+AUTO_PASSTHROUGH-Modus für `*.local`-Hosts zuweist (Original:
 [`samples/multicluster/expose-services.yaml`](https://github.com/istio/istio/blob/release-1.31/samples/multicluster/expose-services.yaml)):
 
 ```bash
@@ -275,12 +275,12 @@ spec:
 EOF
 ```
 
-Von den vier Ports, die der Helm-Chart ueber `networkGateway` konfiguriert, wird fuer
-Multi-Primary tatsaechlich nur **15443** gebraucht (der eigentliche Datenverkehr). 15012/15017
+Von den vier Ports, die der Helm-Chart über `networkGateway` konfiguriert, wird für
+Multi-Primary tatsächlich nur **15443** gebraucht (der eigentliche Datenverkehr). 15012/15017
 sind nur bei Primary-Remote relevant (Zugriff eines ohne eigene Kontrollebene laufenden Remote-
-Clusters auf die entfernte `istiod`) und bleiben hier ungenutzt, aber unschaedlich offen.
+Clusters auf die entfernte `istiod`) und bleiben hier ungenutzt, aber unschädlich offen.
 
-Erreichbarkeit pruefen:
+Erreichbarkeit prüfen:
 
 ```bash
 # OpenShift: NodePort ermitteln, dazu eine erreichbare Node-IP (z. B. ueber den WireGuard-Tunnel)
@@ -294,9 +294,9 @@ kubectl-gke -n istio-system get svc istio-eastwestgateway \
 
 ### Schritt 4: Remote Secrets austauschen
 
-Der einzige Schritt in diesem Dokument, der `istioctl` statt `helm` braucht - es gibt dafuer
+Der einzige Schritt in diesem Dokument, der `istioctl` statt `helm` braucht - es gibt dafür
 keinen Helm-Chart-Ersatz. `istioctl create-remote-secret` liest das Token der
-`istio-reader-service-account`, die der `istio/base`-Chart bereits standardmaessig anlegt
+`istio-reader-service-account`, die der `istio/base`-Chart bereits standardmäßig anlegt
 (`global.enableReaderRBAC` ist per Default `true`,
 [`base`-Chart, `templates/reader-serviceaccount.yaml`](https://github.com/istio/istio/blob/release-1.31/manifests/charts/base/templates/reader-serviceaccount.yaml)),
 und baut daraus ein kubeconfig-basiertes Secret, das die jeweils andere Kontrollebene zum
@@ -311,8 +311,8 @@ istioctl create-remote-secret --context="<gke-context>" --name=gke \
 ```
 
 Beide `istiod` erkennen das neue Secret (Label `istio/multiCluster: "true"`, fester Namespace
-`istio-system`) automatisch ueber ihren laufenden Secret-Watcher, ein Neustart ist nicht noetig.
-Verbindung pruefen:
+`istio-system`) automatisch über ihren laufenden Secret-Watcher, ein Neustart ist nicht nötig.
+Verbindung prüfen:
 
 ```bash
 oc-openshift -n istio-system logs deploy/istiod | grep -i "adding cluster\|remote cluster"
@@ -322,8 +322,8 @@ kubectl-gke -n istio-system logs deploy/istiod | grep -i "adding cluster\|remote
 ### Schritt 5: `discoverySelectors` setzen (empfohlen, siehe Governance-Hinweis oben)
 
 Ohne diesen Schritt beobachtet jede Kontrollebene **alle** Namespaces der Gegenseite. Um das auf
-bewusst freigegebene Namespaces einzuschraenken, ein Label vergeben und beide `istiod` per
-`meshConfig.discoverySelectors` darauf einschraenken
+bewusst freigegebene Namespaces einzuschränken, ein Label vergeben und beide `istiod` per
+`meshConfig.discoverySelectors` darauf einschränken
 ([Istio-Doku: Configuration Scoping, DiscoverySelectors](https://istio.io/latest/docs/ops/configuration/mesh/configuration-scoping/#discoveryselectors),
 [MeshConfig-Referenz: `discoverySelectors`](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/#MeshConfig-discovery_selectors)):
 
@@ -347,15 +347,15 @@ helm-gke upgrade istiod istio/istiod -n istio-system --reuse-values \
   --values values-discovery-selectors.yaml --wait
 ```
 
-`--reuse-values` erhaelt hier bewusst die in Schritt 2 gesetzten Werte (`meshID`, `network`,
+`--reuse-values` erhält hier bewusst die in Schritt 2 gesetzten Werte (`meshID`, `network`,
 `clusterName`, `platform`) - anders als beim expliziten Neusetzen in Schritt 2/3, weil hier
-gezielt nur ein zusaetzlicher Wert ergaenzt wird. Ist `discoverySelectors` einmal gesetzt, bleibt
-jeder Namespace ohne das Label `multicluster=shared` auf beiden Seiten unsichtbar fuer die
-Gegenseite - unabhaengig davon, ob er einen gleichnamigen Service enthaelt.
+gezielt nur ein zusätzlicher Wert ergänzt wird. Ist `discoverySelectors` einmal gesetzt, bleibt
+jeder Namespace ohne das Label `multicluster=shared` auf beiden Seiten unsichtbar für die
+Gegenseite - unabhängig davon, ob er einen gleichnamigen Service enthält.
 
 ## Testen
 
-Offizieller Istio-HelloWorld-Test fuer Cross-Cluster-Load-Balancing
+Offizieller Istio-HelloWorld-Test für Cross-Cluster-Load-Balancing
 ([Verify the installation](https://istio.io/latest/docs/setup/install/multicluster/verify/)),
 angepasst auf `oc`/`kubectl`:
 
@@ -382,25 +382,25 @@ done
 ```
 
 Erwartung: die Antworten wechseln zwischen `Hello version: v1, instance: helloworld-v1-...`
-(laeuft nur auf OpenShift) und `Hello version: v2, instance: helloworld-v2-...` (laeuft nur auf
-GKE), obwohl der `curl`-Aufruf ausschliesslich lokal gegen `helloworld.sample:5000` auf der
-OpenShift-Seite geht - der Service ist durch die automatische Zusammenfuehrung ein einziger
+(läuft nur auf OpenShift) und `Hello version: v2, instance: helloworld-v2-...` (läuft nur auf
+GKE), obwohl der `curl`-Aufruf ausschließlich lokal gegen `helloworld.sample:5000` auf der
+OpenShift-Seite geht - der Service ist durch die automatische Zusammenführung ein einziger
 logischer Dienst mit Endpoints aus beiden Clustern.
 
 ## Troubleshooting
 
 **`istiod`-Logs zeigen keinen `remote cluster`-Eintrag, obwohl Schritt 4 durchgelaufen ist.**
 Remote-Secret wurde im falschen Cluster appliziert (Verwechslung von `--context` und
-Ziel-`kubectl`/`oc`), oder das Secret hat nicht das erwartete Label. Pruefen mit:
+Ziel-`kubectl`/`oc`), oder das Secret hat nicht das erwartete Label. Prüfen mit:
 ```bash
 oc-openshift -n istio-system get secret -l istio/multiCluster=true
 kubectl-gke -n istio-system get secret -l istio/multiCluster=true
 ```
 
 **Cross-Cluster-Endpoints tauchen in `istioctl proxy-config endpoint` nicht auf, Remote Secret
-und East-West-Gateway sehen beide unauffaellig aus.** Meistens `discoverySelectors` (Schritt 5)
-ausgeschlossen, weil der Ziel-Namespace das Label nicht traegt, oder `topology.istio.io/network`
-auf dem `istio-system`-Namespace der Gegenseite fehlt (Schritt 2). Pruefen mit:
+und East-West-Gateway sehen beide unauffällig aus.** Meistens `discoverySelectors` (Schritt 5)
+ausgeschlossen, weil der Ziel-Namespace das Label nicht trägt, oder `topology.istio.io/network`
+auf dem `istio-system`-Namespace der Gegenseite fehlt (Schritt 2). Prüfen mit:
 ```bash
 istioctl proxy-config endpoint <pod>.<namespace> --context="<context>" | grep <service>
 oc-openshift get namespace ovintegration-demo --show-labels
@@ -409,52 +409,52 @@ kubectl-gke get namespace istio-system --show-labels
 
 **TLS-Handshake-Fehler zwischen den East-West-Gateways, Envoy-Logs zeigen `TLS error`.** Wie in
 `federation.md`: unterschiedliche Sub-CAs ohne gemeinsamen Root, oder `cacerts` wurde nach dem
-letzten `istiod`-Start angelegt (Rollout-Restart in Schritt 2 fehlt). Pruefen mit
+letzten `istiod`-Start angelegt (Rollout-Restart in Schritt 2 fehlt). Prüfen mit
 `openssl verify -CAfile root-cert.pem openshift/ca-cert.pem` und das GKE-Pendant.
 
-**`curl` haengt/Timeout trotz sichtbarem Remote-Endpoint.** Der L4-Pfad zum East-West-Gateway der
-Gegenseite fehlt (Firewall vor dem GKE-`LoadBalancer`, oder der `NodePort` auf OpenShift ist ueber
-den WireGuard-Tunnel nicht erreichbar) - unabhaengig vom Mesh-Zustand selbst. Direkt gegen Port
-15443 testen (ohne Istio, reiner TCP-Connect-Test genuegt zur Eingrenzung):
+**`curl` hängt/Timeout trotz sichtbarem Remote-Endpoint.** Der L4-Pfad zum East-West-Gateway der
+Gegenseite fehlt (Firewall vor dem GKE-`LoadBalancer`, oder der `NodePort` auf OpenShift ist über
+den WireGuard-Tunnel nicht erreichbar) - unabhängig vom Mesh-Zustand selbst. Direkt gegen Port
+15443 testen (ohne Istio, reiner TCP-Connect-Test genügt zur Eingrenzung):
 ```bash
 nc -zv <eastwest-gateway-adresse> 15443
 ```
 
-**`Error: unknown flag: --networkGateway` oder aehnliches beim Helm-Install in Schritt 3.**
+**`Error: unknown flag: --networkGateway` oder ähnliches beim Helm-Install in Schritt 3.**
 Chart-Version zu alt - `networkGateway` existiert erst seit einer neueren Chart-Generation des
-`istio/gateway`-Charts. Gegen den in `readme.md` verwendeten Helm-Repo/Release 1.31 geprueft;
-bei abweichender, aelterer Chart-Version notfalls `ISTIO_META_REQUESTED_NETWORK_VIEW`,
+`istio/gateway`-Charts. Gegen den in `readme.md` verwendeten Helm-Repo/Release 1.31 geprüft;
+bei abweichender, älterer Chart-Version notfalls `ISTIO_META_REQUESTED_NETWORK_VIEW`,
 `topology.istio.io/network`-Labels und die vier Ports manuell per `--set env[0].name=...` bzw.
 eigenem Manifest setzen (Vorlage: das `federation-ingress-gateway`-Manifest in `federation.md`,
 Schritt 3).
 
 ## Betrieb und Sicherheit
 
-- **API-Server-Exposition ist die groesste zusaetzliche Angriffsflaeche gegenueber
+- **API-Server-Exposition ist die größte zusätzliche Angriffsfläche gegenüber
   `federation.md`.** Jeder Remote-Secret-Token erlaubt Lesezugriff (List/Watch) auf Services,
   Endpoints, Pods und Nodes der Gegenseite. Beide API-Server-Endpunkte entsprechend eng fassen
-  (idealerweise nur ueber denselben privaten Netzwerkpfad wie das East-West-Gateway erreichbar,
-  nicht ueber das offene Internet), Remote-Secret-Tokens wie Cluster-Admin-Zugangsdaten
+  (idealerweise nur über denselben privaten Netzwerkpfad wie das East-West-Gateway erreichbar,
+  nicht über das offene Internet), Remote-Secret-Tokens wie Cluster-Admin-Zugangsdaten
   behandeln.
 - `discoverySelectors` (Schritt 5) ist hier der Governance-Mechanismus - anders als die
   Export-Liste in `federation.md` aber **kein Service-granularer Allowlist-Schritt**, sondern ein
-  zentraler, pro Kontrollebene gesetzter Filter. Eine vergessene Namespace-Kennzeichnung fuehrt
-  zu stillschweigendem Default-Allow fuer genau diesen Namespace, nicht zu einem sichtbaren
-  Fehler. Regelmaessig gegen die tatsaechlich erwuenschten Namespaces pruefen.
+  zentraler, pro Kontrollebene gesetzter Filter. Eine vergessene Namespace-Kennzeichnung führt
+  zu stillschweigendem Default-Allow für genau diesen Namespace, nicht zu einem sichtbaren
+  Fehler. Regelmäßig gegen die tatsächlich erwünschten Namespaces prüfen.
 - Root-CA-Kompromittierung betrifft beide Sub-CAs gleichzeitig (siehe `federation.md`, Betrieb
-  und Sicherheit) - hier zusaetzlich kritischer, weil kompromittierte Workload-Identitaeten bei
-  Multi-Primary automatisch mesh-weit als vertrauenswuerdig gelten, nicht nur gegenueber
+  und Sicherheit) - hier zusätzlich kritischer, weil kompromittierte Workload-Identitäten bei
+  Multi-Primary automatisch mesh-weit als vertrauenswürdig gelten, nicht nur gegenüber
   explizit exportierten Services.
-- Beide Kontrollebenen ueberwachen, nicht nur eine: bei Multi-Primary bleibt zwar (anders als bei
-  Primary-Remote) jeder Cluster bei Verbindungsverlust zur Gegenseite fuer sich funktionsfaehig,
-  aber Cross-Cluster-Failover faellt beim Ausfall **eines** East-West-Gateways fuer alle
-  gemeinsam betriebenen Services gleichzeitig aus, nicht nur fuer einzelne exportierte Dienste
+- Beide Kontrollebenen überwachen, nicht nur eine: bei Multi-Primary bleibt zwar (anders als bei
+  Primary-Remote) jeder Cluster bei Verbindungsverlust zur Gegenseite für sich funktionsfähig,
+  aber Cross-Cluster-Failover fällt beim Ausfall **eines** East-West-Gateways für alle
+  gemeinsam betriebenen Services gleichzeitig aus, nicht nur für einzelne exportierte Dienste
   wie bei Federation.
-- Firewall vor dem GKE-`LoadBalancer` (Port 15443, plus API-Server-Port) so eng wie moeglich
+- Firewall vor dem GKE-`LoadBalancer` (Port 15443, plus API-Server-Port) so eng wie möglich
   fassen (OpenShift-seitige Quell-Adressen/Tunnel-Subnetz statt `0.0.0.0/0`), analog zur
   Empfehlung in `federation.md`/`istio-multi-cloud.md`.
 
-## Aufraeumen
+## Aufräumen
 
 ```bash
 oc-openshift -n istio-system delete secret -l istio/multiCluster=true
@@ -486,21 +486,21 @@ kubectl-gke delete namespace sample
 ```
 
 `meshID`/`network`/`clusterName` aus Schritt 2 bleiben nach diesem Cleanup in der `istiod`-Helm-
-Release bestehen (idempotente Werte, stoeren eine spaetere Einzelcluster-Nutzung nicht); zum
-vollstaendigen Rueckbau auf den Stand von `readme.md`/`readme-googlecloud.md` zusaetzlich ohne
-diese drei Werte erneut `helm upgrade` ausfuehren.
+Release bestehen (idempotente Werte, stören eine spätere Einzelcluster-Nutzung nicht); zum
+vollständigen Rückbau auf den Stand von `readme.md`/`readme-googlecloud.md` zusätzlich ohne
+diese drei Werte erneut `helm upgrade` ausführen.
 
-## Weiterfuehrend
+## Weiterführend
 
 - [`istio-multi-cloud.md`](istio-multi-cloud.md): die Architekturentscheidung
-  (Multi-Primary/Primary-Remote/Federation), inkl. der Begruendung, warum Federation fuer reine
+  (Multi-Primary/Primary-Remote/Federation), inkl. der Begründung, warum Federation für reine
   Teil-Service-Freigaben meist die bessere Wahl ist.
 - [`federation.md`](federation.md): die Alternative mit Default-Deny-Governance statt
   automatischem Service-Merge, inkl. identischem Trust-Setup (Schritt 1/2 hier).
 - [`readme.md`](readme.md) / [`readme-googlecloud.md`](readme-googlecloud.md): die beiden
   Basis-Installationen, die dieses Dokument voraussetzt.
 - [Install Multi-Primary on different networks](https://istio.io/latest/docs/setup/install/multicluster/multi-primary_multi-network/):
-  offizielle Referenz fuer die hier verwendeten Schritte.
+  offizielle Referenz für die hier verwendeten Schritte.
 - [Verify the installation](https://istio.io/latest/docs/setup/install/multicluster/verify/):
   Quelle des HelloWorld-Tests in "Testen".
 - [Istio-Doku: Configuration Scoping, DiscoverySelectors](https://istio.io/latest/docs/ops/configuration/mesh/configuration-scoping/#discoveryselectors),
