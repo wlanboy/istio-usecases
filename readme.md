@@ -139,6 +139,11 @@ lokaler `nginx`-Container soll die Requests an den Service `nginx` beantworten.
 
 ## OpenShift und Multi-Cluster
 
+- [`helmChanges/`](helmChanges/readme.md): Istio zieht Charts und Images von Google Cloud nach
+  `blob.istio.io`, `ghcr.io` und `docker.io/istio` um. Die Seite zeigt für die Versionen 1.26
+  bis 1.32 Repo, Registry und Default-Hub und enthält die Befehle zum Umstellen.
+  **Usecase:** Ab dem 16.12.2026 sind die alten Quellen abgeschaltet. Die Seite zeigt, welche
+  Versionen und Einstellungen dann nicht mehr installieren oder keine Images mehr ziehen.
 - [`ovintegration/`](ovintegration/readme.md): Open-Source-Istio (Upstream-Helm-Charts,
   nicht OpenShift Service Mesh) auf OpenShift mit OVN-Kubernetes: SCC-Rechte,
   `istio-cni` statt privilegierter Init-Container und ein Ingress-Gateway hinter einer
