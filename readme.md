@@ -120,18 +120,18 @@ indem man es ins Mesh verlagert statt in jede einzelne Anwendung.
 Alle drei Anleitungen nutzen denselben Aufbau: Ein `nginx`-Deployment läuft im Mesh, ein
 lokaler `nginx`-Container soll die Requests an den Service `nginx` beantworten.
 
-- [`mirrord/`](mirrord/mirrord.md): mirrord hängt einen lokalen Container an einen
+- [`devtools/mirrord/`](devtools/mirrord/mirrord.md): mirrord hängt einen lokalen Container an einen
   Cluster-Pod und leitet dessen eingehenden Traffic um (`steal`) oder kopiert ihn
   (`mirror`). Die Anleitung nutzt nur das Open-Source-CLI, ohne Operator.
   **Usecase:** Entwickler debuggen lokal mit echtem Cluster-Traffic, Cluster-DNS und den
   Umgebungsvariablen des Pods, ohne etwas dauerhaft im Cluster zu installieren.
-- [`telepresence/`](telepresence/telepresence.md): Telepresence leitet den Traffic
+- [`devtools/telepresence/`](devtools/telepresence/telepresence.md): Telepresence leitet den Traffic
   eines Workloads per `intercept` oder `replace` auf einen lokalen Container um oder
   kopiert ihn per `wiretap`. Anders als mirrord braucht es dafür den dauerhaft im
   Cluster installierten traffic-manager.
   **Usecase:** Entwickler arbeiten lokal mit echtem Cluster-Traffic. Das passt, wenn eine
   dauerhaft installierte Komponente im Cluster erlaubt ist.
-- [`ktunnel/`](ktunnel/ktunnel.md): ktunnel baut einen Reverse-Tunnel vom Cluster zum
+- [`devtools/ktunnel/`](devtools/ktunnel/ktunnel.md): ktunnel baut einen Reverse-Tunnel vom Cluster zum
   Laptop und stellt ihn als zusätzlichen Service bereit. Welche Requests dort landen,
   entscheidet ein `VirtualService`, der Cluster-Pod bleibt unverändert.
   **Usecase:** Ein lokaler Container bekommt gezielt ausgewählte Requests aus dem Mesh.

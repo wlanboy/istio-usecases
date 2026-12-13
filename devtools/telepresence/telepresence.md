@@ -265,7 +265,7 @@ permitted to create pods/portforward in namespace telepresence-other
 ## 1. Cluster-Seite deployen
 
 ```bash
-cd telepresence
+cd devtools/telepresence
 kubectl apply -f manifests/
 kubectl apply -f test/curl-pod.yaml
 kubectl -n telepresencetest rollout status deploy/nginx --timeout=120s
@@ -590,7 +590,7 @@ Felder (`client.docker.telemount`, `client.docker.teleroute`). Das Spiegeln
 
 > Dieser Abschnitt ist nicht gegen ein OpenShift-Cluster getestet. Er überträgt die
 > obigen Ergebnisse auf die OpenShift-Eigenheiten (SCC, Istio-CNI über Multus, siehe
-> [ovintegration/](../ovintegration/)) und die Telepresence-Doku.
+> [ovintegration/](../../ovintegration/)) und die Telepresence-Doku.
 
 `oc login` schreibt den Kontext in die kubeconfig, Telepresence nutzt sie wie `kubectl`.
 

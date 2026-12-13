@@ -232,7 +232,7 @@ Laut Release-Notes gibt es auch `brew install omrikiei/ktunnel/ktunnel` und
 ## 1. Cluster-Seite deployen
 
 ```bash
-cd ktunnel
+cd devtools/ktunnel
 kubectl apply -f manifests/
 kubectl apply -f test/curl-pod.yaml
 kubectl -n ktunneltest rollout status deploy/nginx --timeout=120s
@@ -543,7 +543,7 @@ ein.
 ## 10. ktunnel mit OpenShift (`oc`)
 
 > Nicht gegen ein OpenShift-Cluster getestet. Der Abschnitt überträgt die obigen Ergebnisse
-> auf die OpenShift-Eigenheiten, siehe auch [ovintegration/](../ovintegration/).
+> auf die OpenShift-Eigenheiten, siehe auch [ovintegration/](../../ovintegration/).
 
 ktunnel liest die kubeconfig wie `kubectl`, `oc login` reicht also:
 

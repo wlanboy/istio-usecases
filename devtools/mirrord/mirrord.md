@@ -115,7 +115,7 @@ Einschränkung betrifft nur den lokalen Container. Statisch gelinkte Binaries (z
 ## 1. Cluster-Seite deployen
 
 ```bash
-cd mirrord
+cd devtools/mirrord
 kubectl apply -f manifests/
 kubectl apply -f test/curl-pod.yaml
 kubectl -n mirrordtest rollout status deploy/nginx --timeout=120s
@@ -378,7 +378,7 @@ stehen, sonst scheitert das Anlegen des Agent-Jobs im Default-Namespace.
 
 > Dieser Abschnitt ist nicht gegen ein OpenShift-Cluster getestet. Er überträgt die
 > obigen Ergebnisse auf die OpenShift-Eigenheiten (SCC, SELinux, CRI-O, Istio-CNI über
-> Multus, siehe [ovintegration/](../ovintegration/)).
+> Multus, siehe [ovintegration/](../../ovintegration/)).
 
 ### Login und kubeconfig
 
