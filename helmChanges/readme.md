@@ -72,6 +72,9 @@ Jedes Image gibt es zusätzlich als `<version>-distroless`. Der Chart `istiod-re
 
 ## Umstellen
 
+Hier stehen die einzelnen Befehle. Die Reihenfolge für einen laufenden Cluster, also ohne
+Ausfall und mit Neustart der Sidecars, beschreibt [upgrade.md](upgrade.md).
+
 ### Helm-Repo
 
 `helm repo add` lehnt eine neue URL für einen schon vorhandenen Namen ab. Deshalb `--force-update`:
