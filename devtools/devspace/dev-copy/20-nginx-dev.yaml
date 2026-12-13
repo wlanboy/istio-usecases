@@ -1,0 +1,60 @@
+# Eigene Dev-Kopie neben dem Original-Deployment nginx. DevSpace deployt sie
+# ueber devspace-copy.yaml und entfernt sie mit "devspace purge" wieder.
+# Das HTML liegt in einem emptyDir, damit der Sync hineinschreiben kann.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-dev
+  namespace: devspacetest
+  labels:
+    app: nginx-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-dev
+  template:
+    metadata:
+      labels:
+        app: nginx-dev
+    spec:
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.30-trixie
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+      volumes:
+        - name: html
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-dev
+  namespace: devspacetest
+  labels:
+    app: nginx-dev
+spec:
+  selector:
+    app: nginx-dev
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

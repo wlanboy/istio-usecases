@@ -1,0 +1,21 @@
+version: v2beta1
+name: nginx-dev
+
+dev:
+  nginx:
+    namespace: devspacetest
+    labelSelector:
+      app: nginx
+    container: nginx
+    patches:
+      - op: replace
+        path: spec.volumes.name=html
+        value:
+          name: html
+          emptyDir: {}
+    sync:
+      - path: ./local:/usr/share/nginx/html
+    ports:
+      - port: "18080:8080"
+    logs:
+      enabled: true

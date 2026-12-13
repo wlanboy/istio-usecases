@@ -1,0 +1,28 @@
+# Requests mit Header "x-devspace: <wert>" gehen an die Dev-Kopie nginx-dev,
+# alle anderen an den Cluster-Pod nginx.
+# Den Platzhalter ${DEV_USER} vor dem Apply ersetzen, siehe devspace.md.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: nginx
+  namespace: devspacetest
+spec:
+  hosts:
+    - nginx
+  http:
+    - name: devspace
+      match:
+        - headers:
+            x-devspace:
+              exact: ${DEV_USER}
+      route:
+        - destination:
+            host: nginx-dev
+            port:
+              number: 80
+    - name: default
+      route:
+        - destination:
+            host: nginx
+            port:
+              number: 80
