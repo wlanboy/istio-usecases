@@ -33,6 +33,16 @@ rules:
   - apiGroups: [""]
     resources: ["configmaps", "secrets"]
     verbs: ["create"]
+  # devspace.yaml: Original herunterskalieren (patch), Ersatz nginx-devspace
+  # anlegen (create) und bei "devspace reset pods" wieder loeschen (delete).
+  # devspace-copy.yaml: nginx-dev per "kubectl apply" anlegen, "purge" loescht.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  # nur devspace-copy.yaml: Service nginx-dev
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
