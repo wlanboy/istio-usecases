@@ -181,6 +181,11 @@ lokaler `nginx`-Container soll die Requests an den Service `nginx` beantworten.
   Multi-Primary auf getrennten Netzwerken um.
   **Usecase:** Beide Cluster bilden ein gemeinsames Mesh und führen gleichnamige Services
   automatisch zusammen. `discoverySelectors` schränken das auf freigegebene Namespaces ein.
+- [`eastwestGateway/`](eastwestGateway/readme.md): Abschätzung nach BSI IT-Grundschutz, was
+  nötig ist, wenn ein Cluster die Kube-API des anderen erreichen muss, und welche Rolle das
+  East-West-Gateway dabei spielt.
+  **Usecase:** Liefert die Maßnahmen und Prüfbefehle für die Freigabe einer Clusterkopplung
+  per Multi-Primary oder Primary-Remote.
 
 ## Werkzeuge
 
