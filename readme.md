@@ -9,7 +9,7 @@ indem man es ins Mesh verlagert statt in jede einzelne Anwendung.
 - [Traffic-Management](#traffic-management): Rate Limits, Routing, Fault Injection,
   Mirroring, `X-Forwarded-For`, Wartungsmodus
 - [Sicherheit](#sicherheit): AuthorizationPolicy, Egress Lockdown, TLS Origination
-- [Lokale Entwicklung](#lokale-entwicklung): mirrord, Telepresence, ktunnel
+- [Lokale Entwicklung](#lokale-entwicklung): mirrord, Telepresence, ktunnel, DevSpace
 - [OpenShift und Multi-Cluster](#openshift-und-multi-cluster): Open-Source-Istio auf
   OpenShift/OVN, Egress Gateway, eigene CA, Anbindung an GKE
 - [Werkzeuge](#werkzeuge): VirtualService-Analyse, Healthcheck, Namespace-Inspektion
@@ -117,8 +117,10 @@ indem man es ins Mesh verlagert statt in jede einzelne Anwendung.
 
 ## Lokale Entwicklung
 
-Alle drei Anleitungen nutzen denselben Aufbau: Ein `nginx`-Deployment läuft im Mesh, ein
-lokaler `nginx`-Container soll die Requests an den Service `nginx` beantworten.
+Alle vier Anleitungen nutzen denselben Aufbau. Ein `nginx`-Deployment läuft im Mesh, der
+lokale Stand soll die Requests an den Service `nginx` beantworten. Bei mirrord, Telepresence
+und ktunnel antwortet ein lokaler `nginx`-Container, bei DevSpace der Cluster-Pod mit den
+synchronisierten Dateien.
 
 - [`devtools/mirrord/`](devtools/mirrord/mirrord.md): mirrord hängt einen lokalen Container an einen
   Cluster-Pod und leitet dessen eingehenden Traffic um (`steal`) oder kopiert ihn
@@ -136,6 +138,12 @@ lokaler `nginx`-Container soll die Requests an den Service `nginx` beantworten.
   entscheidet ein `VirtualService`, der Cluster-Pod bleibt unverändert.
   **Usecase:** Ein lokaler Container bekommt gezielt ausgewählte Requests aus dem Mesh.
   ktunnel fängt dafür keinen Traffic ab und braucht keinen Agent im Ziel-Pod.
+- [`devtools/devspace/`](devtools/devspace/devspace.md): DevSpace leitet keinen Traffic zum
+  Laptop um. Es synchronisiert lokale Dateien in einen Cluster-Pod und hält Port-Forward und
+  Log-Stream offen. Mit `patches` ersetzt `devspace dev` den Pod durch eine angepasste Kopie.
+  **Usecase:** Die Anwendung bleibt ein gewöhnlicher Pod im Mesh und lädt den lokalen Stand per
+  Hot Reload oder Build im Container. Das passt für interpretierte Sprachen, Hot-Reload-Server
+  und statische Dateien.
 
 ## OpenShift und Multi-Cluster
 

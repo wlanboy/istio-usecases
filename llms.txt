@@ -1,0 +1,72 @@
+# istio-usecases
+
+> Sammlung praktischer Istio-Beispiele, jeweils als eigenes Verzeichnis mit Manifesten, Install- und Testskripten und eigener Doku, dazu Diagnose-Skripte für Istio-Installationen.
+
+Jeder Use-Case steht für ein wiederkehrendes Betriebsproblem, das sich im Mesh statt in jeder einzelnen Anwendung lösen lässt. Die Themen reichen von Traffic-Management (Rate Limits, Routing, Fault Injection, Mirroring, `X-Forwarded-For`, Wartungsmodus) über Sicherheit (AuthorizationPolicy, Egress Lockdown, TLS Origination) und lokale Entwicklung (mirrord, Telepresence, ktunnel, DevSpace) bis zu Open-Source-Istio auf OpenShift mit OVN-Kubernetes und Multi-Cluster mit GKE.
+
+Voraussetzungen: ein laufender Kubernetes-Cluster mit installiertem Istio und `kubectl` mit gültigem Kontext. Steht nur die OpenShift-CLI unter `~/oc` bereit, setzt `source alias.sh` `kubectl` als Alias darauf.
+
+Anwendung: Die meisten Use-Cases haben `install.sh`, `run.sh` und `uninstall.sh` im eigenen Verzeichnis, viele mit dem Namespace als optionalem Parameter (z. B. `./install.sh mein-namespace`). `wartung/` nutzt `setup.sh`, `run.sh`, `wartung-an.sh`, `wartung-aus.sh` und `delete.sh`. Die Python-Skripte brauchen Python ab 3.11 und `oc` oder `kubectl`. `python3 istio-healthcheck.py` prüft eine Installation clusterweit (Exit-Code 0 OK, 1 Warnungen, 2 Fehler), `python3 istio-inspect.py <namespace>` zeigt, was in einem Namespace über Istio erreichbar ist. Beide brauchen `istiocli.py` im selben Verzeichnis. Tests ohne Cluster mit `uv run pytest`.
+
+CI: `.github/workflows/check.yml` läuft bei Push auf `main` und bei Pull Requests mit `uv sync --locked`, `uv run vs/test.sh --offline`, `uv run pytest` und `uv run pyright`.
+
+## Docs
+
+- [readme.md](https://github.com/wlanboy/istio-usecases/blob/main/readme.md): Übersicht aller Use-Cases mit Problemstellung, Healthcheck, Namespace-Inspektion, Tests und Voraussetzungen
+- [not-istio.md](https://github.com/wlanboy/istio-usecases/blob/main/not-istio.md): wann sich ein Service Mesh nicht lohnt und welche Alternativen es gibt
+- [grpc/grpc.md](https://github.com/wlanboy/istio-usecases/blob/main/grpc/grpc.md): gRPC im Sidecar-Modus, Load-Balancing pro Call und Proxyless gRPC
+
+## Traffic-Management
+
+- [ratelimits/](https://github.com/wlanboy/istio-usecases/blob/main/ratelimits/readme.md): lokales Rate Limiting per `EnvoyFilter` mit Token-Bucket an einem `nginx`-Deployment, das Limit gilt pro Sidecar.
+- [ratelimits/ratelimits.md](https://github.com/wlanboy/istio-usecases/blob/main/ratelimits/ratelimits.md): Leitfaden, wie das lokale Rate Limit technisch arbeitet und wie es an ein laufendes Deployment kommt.
+- [ratelimitService/](https://github.com/wlanboy/istio-usecases/blob/main/ratelimitService/readme.md): globales Rate Limiting über alle Replicas mit einem externen Envoy-RateLimit-Service und Redis-Backend.
+- [namespaceRouting/](https://github.com/wlanboy/istio-usecases/blob/main/namespaceRouting/readme.md): routet Clients aus den Namespaces `extern` und `intern` unter derselben URL auf unterschiedliche Backend-Pods.
+- [faultInjection/](https://github.com/wlanboy/istio-usecases/blob/main/faultInjection/readme.md): injiziert per `x-fault`-Header Delay (5 s) oder Abort (HTTP 500), ohne den Service zu ändern.
+- [mirrorLogging/](https://github.com/wlanboy/istio-usecases/blob/main/mirrorLogging/readme.md): spiegelt jeden Request an einen `logger`-Pod, der Methode, Header und Body mit maskiertem `Authorization`-Wert protokolliert.
+- [mirrorLogging/mirroring.md](https://github.com/wlanboy/istio-usecases/blob/main/mirrorLogging/mirroring.md): Leitfaden zu Technik, Fallen und Einbau von Mirroring in ein laufendes Deployment.
+- [xForwardedFor/](https://github.com/wlanboy/istio-usecases/blob/main/xForwardedFor/readme.md): stellt `numTrustedProxies` an einem eigenständigen Ingress-Gateway ein, damit es die echte Client-IP aus `X-Forwarded-For` übernimmt.
+- [wartung/](https://github.com/wlanboy/istio-usecases/blob/main/wartung/readme.md): Wartungsmodus nur mit VirtualServices, die mit `503` und `Retry-After: 300` antworten, im Mesh und am Ingress-Gateway.
+- [wartung/argocd/argocd.md](https://github.com/wlanboy/istio-usecases/blob/main/wartung/argocd/argocd.md): derselbe Wartungsmodus als App of Apps in Argo CD, geschaltet über einen Helm-Parameter der Root-App.
+- [wartung/cron/cron.md](https://github.com/wlanboy/istio-usecases/blob/main/wartung/cron/cron.md): CronJob, der während der Wartung angehalten wird und eine 503 im Skript auswertet.
+- [holdConnection/](https://github.com/wlanboy/istio-usecases/blob/main/holdConnection/readme.md): nur ein Plan für eine Sync-to-Async-Bridge hinter dem Ingress-Gateway, Manifeste und Skripte fehlen noch.
+
+## Sicherheit
+
+- [authorizationPolicy/](https://github.com/wlanboy/istio-usecases/blob/main/authorizationPolicy/readme.md): sperrt per `incident.yaml` gezielt `client-b` anhand von Namespace und ServiceAccount, `client-a` bleibt zugelassen.
+- [egressLockdown/](https://github.com/wlanboy/istio-usecases/blob/main/egressLockdown/readme.md): `Sidecar` mit `REGISTRY_ONLY` für einen Namespace, nur Cluster-Services und ein per `ServiceEntry` freigegebener Host (Standard `git.gmk.lan:3300`) bleiben erreichbar.
+- [externalServiceTls/](https://github.com/wlanboy/istio-usecases/blob/main/externalServiceTls/readme.md): TLS Origination zu `api.github.com`, der Sidecar baut TLS auf, die Anwendung spricht nur HTTP.
+
+## Lokale Entwicklung
+
+- [devtools/mirrord/](https://github.com/wlanboy/istio-usecases/blob/main/devtools/mirrord/mirrord.md): mirrord leitet den Traffic eines Pods an einen lokalen Container um (`steal`) oder kopiert ihn (`mirror`), nur mit dem Open-Source-CLI.
+- [devtools/telepresence/](https://github.com/wlanboy/istio-usecases/blob/main/devtools/telepresence/telepresence.md): Telepresence mit `intercept`, `replace` oder `wiretap`, braucht den dauerhaft installierten traffic-manager.
+- [devtools/ktunnel/](https://github.com/wlanboy/istio-usecases/blob/main/devtools/ktunnel/ktunnel.md): ktunnel stellt einen Reverse-Tunnel zum Laptop als zusätzlichen Service bereit, ein `VirtualService` wählt die Requests aus.
+- [devtools/devspace/](https://github.com/wlanboy/istio-usecases/blob/main/devtools/devspace/devspace.md): DevSpace synchronisiert lokale Dateien in einen Cluster-Pod und leitet keinen Traffic zum Laptop um.
+
+## OpenShift und Multi-Cluster
+
+- [helmChanges/](https://github.com/wlanboy/istio-usecases/blob/main/helmChanges/readme.md): Umzug der Istio-Charts und -Images nach `blob.istio.io`, `ghcr.io` und `docker.io/istio`, mit Übersicht für die Versionen 1.26 bis 1.32.
+- [helmChanges/upgrade.md](https://github.com/wlanboy/istio-usecases/blob/main/helmChanges/upgrade.md): Umstellung einer laufenden Installation auf die neuen Quellen ohne Traffic-Ausfall.
+- [ovintegration/](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/readme.md): Open-Source-Istio per Helm auf OpenShift mit OVN-Kubernetes, `istio-cni` und Ingress-Gateway hinter einer OpenShift-Route.
+- [ovintegration/egress-gateway/](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/egress-gateway/egress-gateway.md): Egress Gateway, erzwungen mit `EgressFirewall` und fester `EgressIP`.
+- [ovintegration/custom-ca-tls.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/custom-ca-tls.md): TLS-Terminierung am Ingress-Gateway mit Zertifikat der eigenen Sub-CA, der OpenShift-Router macht Passthrough.
+- [ovintegration/wildcard-ingress.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/wildcard-ingress.md): Wildcard-Route, die den gesamten externen Traffic über das Ingress-Gateway führt.
+- [ovintegration/readme-googlecloud.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/readme-googlecloud.md): dieselbe Basis-Installation auf GKE und die Wirkung von `platform=gke`.
+- [ovintegration/istio-multi-cloud.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/istio-multi-cloud.md): Architekturentscheidungen für die Kopplung von OpenShift und GKE (Netzwerk, Trust-Domain, Topologie).
+- [ovintegration/federation.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/federation.md): Kopplung als Mesh Federation mit eigener Sub-CA je Cluster.
+- [ovintegration/primary.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/primary.md): Kopplung als Multi-Primary auf getrennten Netzwerken mit `discoverySelectors`.
+- [ovintegration/images/images.md](https://github.com/wlanboy/istio-usecases/blob/main/ovintegration/images/images.md): benötigte Container-Images für eine Offline-Installation.
+- [eastwestGateway/](https://github.com/wlanboy/istio-usecases/blob/main/eastwestGateway/readme.md): Abschätzung nach BSI IT-Grundschutz für den Zugriff eines Clusters auf die Kube-API des anderen und die Rolle des East-West-Gateways.
+- [eastwestGateway/kube-api-abschaetzung.md](https://github.com/wlanboy/istio-usecases/blob/main/eastwestGateway/kube-api-abschaetzung.md): Maßnahmen und Prüfbefehle zum Kube-API-Zugriff im Multi-Cluster-Mesh.
+
+## Werkzeuge
+
+- [vs/](https://github.com/wlanboy/istio-usecases/blob/main/vs/readme.md): `virtualservice.py` findet überlagerte, widersprüchliche oder ins Leere zeigende VirtualServices und DestinationRules im Cluster oder mit `--file` in YAML-Dateien.
+- [istio-healthcheck.py](https://github.com/wlanboy/istio-usecases/blob/main/istio-healthcheck.py): prüft istiod, CRDs, Webhooks, Gateways, CNI, CA-Laufzeiten und Proxy-Sync clusterweit.
+- [istio-inspect.py](https://github.com/wlanboy/istio-usecases/blob/main/istio-inspect.py): zeigt Pods, Services und Istio-Ressourcen eines Namespace und welche Hosts nach außen offen sind.
+- [istiocli.py](https://github.com/wlanboy/istio-usecases/blob/main/istiocli.py): gemeinsame Hilfsfunktionen beider Skripte.
+- [tests/](https://github.com/wlanboy/istio-usecases/tree/main/tests): pytest-Tests für Healthcheck und `istiocli.py`, ohne Cluster.
+- [alias.sh](https://github.com/wlanboy/istio-usecases/blob/main/alias.sh): setzt `kubectl` als Alias auf `~/oc`.
+- [pyproject.toml](https://github.com/wlanboy/istio-usecases/blob/main/pyproject.toml): Python-Projekt mit PyYAML, pytest und pyright.
+- [.github/workflows/check.yml](https://github.com/wlanboy/istio-usecases/blob/main/.github/workflows/check.yml): CI mit VirtualService-Offline-Test, pytest und pyright.
