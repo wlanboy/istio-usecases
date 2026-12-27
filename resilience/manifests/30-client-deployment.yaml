@@ -1,0 +1,50 @@
+# Last-Client mit Istio-Sidecar. Alle Regeln (Retries, Timeout, Outlier
+# Detection, Connection Pool) wertet der ausgehende Sidecar des Clients aus.
+# run.sh startet "fortio load" per kubectl exec in diesem Pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+  namespace: ${NAMESPACE}
+  labels:
+    app: client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client
+  template:
+    metadata:
+      labels:
+        app: client
+      annotations:
+        # Istio liefert die Envoy-Cluster-Zähler standardmäßig nicht aus.
+        # run.sh liest diese vier, um Retries, Ejections, Timeouts und
+        # Pool-Überläufe zu zeigen.
+        proxy.istio.io/config: |
+          proxyStatsMatcher:
+            inclusionRegexps:
+              - ".*upstream_rq_retry.*"
+              - ".*outlier_detection\\.ejections.*"
+              - ".*upstream_rq_timeout.*"
+              - ".*upstream_rq_pending_overflow.*"
+    spec:
+      containers:
+        - name: fortio
+          image: fortio/fortio:1.77.0
+          args: ["server", "-http-port", "8080", "-grpc-port", "disabled", "-redirect-port", "disabled"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi

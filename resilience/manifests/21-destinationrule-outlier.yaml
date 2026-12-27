@@ -1,0 +1,16 @@
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: backend-outlier
+  namespace: ${NAMESPACE}
+spec:
+  host: backend-outlier.${NAMESPACE}.svc.cluster.local
+  trafficPolicy:
+    # Outlier Detection: Ein Pod, der einen 5xx liefert, fliegt für 30s aus dem
+    # Load-Balancing-Pool. Die Zählung läuft pro aufrufendem Sidecar, nicht
+    # zentral: jeder Client entdeckt den kaputten Pod selbst.
+    outlierDetection:
+      consecutive5xxErrors: 1
+      interval: 1s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50

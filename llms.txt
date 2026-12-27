@@ -2,7 +2,7 @@
 
 > Sammlung praktischer Istio-Beispiele, jeweils als eigenes Verzeichnis mit Manifesten, Install- und Testskripten und eigener Doku, dazu Diagnose-Skripte für Istio-Installationen.
 
-Jeder Use-Case steht für ein wiederkehrendes Betriebsproblem, das sich im Mesh statt in jeder einzelnen Anwendung lösen lässt. Die Themen reichen von Traffic-Management (Rate Limits, Routing, Fault Injection, Mirroring, `X-Forwarded-For`, Wartungsmodus) über Sicherheit (AuthorizationPolicy, Egress Lockdown, TLS Origination) und lokale Entwicklung (mirrord, Telepresence, ktunnel, DevSpace) bis zu Open-Source-Istio auf OpenShift mit OVN-Kubernetes und Multi-Cluster mit GKE.
+Jeder Use-Case steht für ein wiederkehrendes Betriebsproblem, das sich im Mesh statt in jeder einzelnen Anwendung lösen lässt. Die Themen reichen von Traffic-Management (Rate Limits, Routing, Fault Injection, Timeouts, Retries, Circuit Breaking, Mirroring, `X-Forwarded-For`, Wartungsmodus) über Sicherheit (AuthorizationPolicy, Egress Lockdown, TLS Origination) und lokale Entwicklung (mirrord, Telepresence, ktunnel, DevSpace) bis zu Open-Source-Istio auf OpenShift mit OVN-Kubernetes und Multi-Cluster mit GKE.
 
 Voraussetzungen: ein laufender Kubernetes-Cluster mit installiertem Istio und `kubectl` mit gültigem Kontext. Steht nur die OpenShift-CLI unter `~/oc` bereit, setzt `source alias.sh` `kubectl` als Alias darauf.
 
@@ -23,6 +23,7 @@ CI: `.github/workflows/check.yml` läuft bei Push auf `main` und bei Pull Reques
 - [ratelimitService/](https://github.com/wlanboy/istio-usecases/blob/main/ratelimitService/readme.md): globales Rate Limiting über alle Replicas mit einem externen Envoy-RateLimit-Service und Redis-Backend.
 - [namespaceRouting/](https://github.com/wlanboy/istio-usecases/blob/main/namespaceRouting/readme.md): routet Clients aus den Namespaces `extern` und `intern` unter derselben URL auf unterschiedliche Backend-Pods.
 - [faultInjection/](https://github.com/wlanboy/istio-usecases/blob/main/faultInjection/readme.md): injiziert per `x-fault`-Header Delay (5 s) oder Abort (HTTP 500), ohne den Service zu ändern.
+- [resilience/](https://github.com/wlanboy/istio-usecases/blob/main/resilience/readme.md): Timeouts, Retries, Outlier Detection und Connection-Pool-Limit gegen einen Pod mit HTTP 500 und ein langsames Backend, gemessen mit fortio und den Envoy-Zählern des Client-Sidecars.
 - [mirrorLogging/](https://github.com/wlanboy/istio-usecases/blob/main/mirrorLogging/readme.md): spiegelt jeden Request an einen `logger`-Pod, der Methode, Header und Body mit maskiertem `Authorization`-Wert protokolliert.
 - [mirrorLogging/mirroring.md](https://github.com/wlanboy/istio-usecases/blob/main/mirrorLogging/mirroring.md): Leitfaden zu Technik, Fallen und Einbau von Mirroring in ein laufendes Deployment.
 - [xForwardedFor/](https://github.com/wlanboy/istio-usecases/blob/main/xForwardedFor/readme.md): stellt `numTrustedProxies` an einem eigenständigen Ingress-Gateway ein, damit es die echte Client-IP aus `X-Forwarded-For` übernimmt.

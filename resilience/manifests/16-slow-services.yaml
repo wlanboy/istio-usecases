@@ -1,0 +1,31 @@
+# Zwei Services auf denselben fortio-Pod: einer mit Timeout, einer mit
+# Connection-Pool-Limit (Circuit Breaker).
+apiVersion: v1
+kind: Service
+metadata:
+  name: slow-timeout
+  namespace: ${NAMESPACE}
+  labels:
+    app: slow
+spec:
+  selector:
+    app: slow
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: slow-pool
+  namespace: ${NAMESPACE}
+  labels:
+    app: slow
+spec:
+  selector:
+    app: slow
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

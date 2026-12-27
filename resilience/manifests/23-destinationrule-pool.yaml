@@ -1,0 +1,17 @@
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: slow-pool
+  namespace: ${NAMESPACE}
+spec:
+  host: slow-pool.${NAMESPACE}.svc.cluster.local
+  trafficPolicy:
+    # Circuit Breaker über das Connection Pool: höchstens 1 Verbindung und
+    # 1 wartender Request. Alles darüber beantwortet der Client-Sidecar sofort
+    # mit HTTP 503 (Response-Flag UO), statt das Backend weiter zu belasten.
+    connectionPool:
+      tcp:
+        maxConnections: 1
+      http:
+        http1MaxPendingRequests: 1
+        maxRequestsPerConnection: 1

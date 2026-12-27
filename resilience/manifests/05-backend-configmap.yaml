@@ -1,0 +1,54 @@
+# Zwei nginx-Konfigurationen für dieselbe App "backend":
+# - ok.conf:     antwortet auf / mit HTTP 200 und dem Pod-Namen
+# - faulty.conf: antwortet auf / immer mit HTTP 500 (simuliert einen kaputten Pod)
+# Bewusst 500 und nicht 503: Istio wiederholt 503 schon ohne eigene Retry-Regel
+# (Standard-Retry-Policy mit retriable_status_codes 503), die Baseline würde den
+# Fehler sonst teilweise verdecken.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-conf
+  namespace: ${NAMESPACE}
+  labels:
+    app: backend
+data:
+  ok.conf: |
+    worker_processes  1;
+    error_log  /dev/stderr notice;
+    pid        /tmp/nginx.pid;
+    events { worker_connections 1024; }
+    http {
+      access_log off;
+      client_body_temp_path /tmp/client_temp;
+      proxy_temp_path       /tmp/proxy_temp;
+      fastcgi_temp_path     /tmp/fastcgi_temp;
+      uwsgi_temp_path       /tmp/uwsgi_temp;
+      scgi_temp_path        /tmp/scgi_temp;
+      server {
+        listen 8080;
+        location / {
+          default_type text/plain;
+          return 200 "ok von $hostname\n";
+        }
+      }
+    }
+  faulty.conf: |
+    worker_processes  1;
+    error_log  /dev/stderr notice;
+    pid        /tmp/nginx.pid;
+    events { worker_connections 1024; }
+    http {
+      access_log off;
+      client_body_temp_path /tmp/client_temp;
+      proxy_temp_path       /tmp/proxy_temp;
+      fastcgi_temp_path     /tmp/fastcgi_temp;
+      uwsgi_temp_path       /tmp/uwsgi_temp;
+      scgi_temp_path        /tmp/scgi_temp;
+      server {
+        listen 8080;
+        location / {
+          default_type text/plain;
+          return 500 "kaputt: $hostname\n";
+        }
+      }
+    }

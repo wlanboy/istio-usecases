@@ -1,0 +1,19 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: backend-retry
+  namespace: ${NAMESPACE}
+spec:
+  hosts:
+    - backend-retry.${NAMESPACE}.svc.cluster.local
+  http:
+    - route:
+        - destination:
+            host: backend-retry.${NAMESPACE}.svc.cluster.local
+      # Bis zu 3 Wiederholungen bei jeder 5xx-Antwort und bei Verbindungsfehlern.
+      # Istio setzt zusätzlich das Envoy-Prädikat "previous_hosts": ein Retry geht
+      # an einen anderen Pod als der fehlgeschlagene Versuch.
+      retries:
+        attempts: 3
+        perTryTimeout: 2s
+        retryOn: 5xx,connect-failure,reset

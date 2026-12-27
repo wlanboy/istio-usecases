@@ -1,0 +1,19 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: slow-timeout
+  namespace: ${NAMESPACE}
+spec:
+  hosts:
+    - slow-timeout.${NAMESPACE}.svc.cluster.local
+  http:
+    - route:
+        - destination:
+            host: slow-timeout.${NAMESPACE}.svc.cluster.local
+      # Antwortet das Backend nicht innerhalb 1s, bricht der Client-Sidecar ab
+      # und liefert HTTP 504 (Response-Flag UT). Ohne diese Regel gibt es in
+      # Istio kein Request-Timeout.
+      timeout: 1s
+      # Keine Retries nach einem Timeout, sonst verlängert sich die Wartezeit.
+      retries:
+        attempts: 0

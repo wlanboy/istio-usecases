@@ -1,0 +1,47 @@
+# Drei Services auf dieselben drei Pods (2x ok, 1x faulty). Jeder Service-Name
+# bekommt eine eigene Istio-Regel, damit sich die Mechanismen im Test nicht
+# gegenseitig verdecken.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-plain
+  namespace: ${NAMESPACE}
+  labels:
+    app: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-retry
+  namespace: ${NAMESPACE}
+  labels:
+    app: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-outlier
+  namespace: ${NAMESPACE}
+  labels:
+    app: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

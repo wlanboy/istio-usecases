@@ -7,6 +7,7 @@ Jeder Usecase steht für ein wiederkehrendes Betriebsproblem, das sich lösen l�
 indem man es ins Mesh verlagert statt in jede einzelne Anwendung.
 
 - [Traffic-Management](#traffic-management): Rate Limits, Routing, Fault Injection,
+  Timeouts, Retries und Circuit Breaking,
   Mirroring, `X-Forwarded-For`, Wartungsmodus
 - [Sicherheit](#sicherheit): AuthorizationPolicy, Egress Lockdown, TLS Origination
 - [Lokale Entwicklung](#lokale-entwicklung): mirrord, Telepresence, ktunnel, DevSpace
@@ -44,6 +45,15 @@ indem man es ins Mesh verlagert statt in jede einzelne Anwendung.
   **Usecase:** Prüft Timeout-, Retry- und Circuit-Breaker-Konfiguration von Clients
   gegen echtes Fehlverhalten, ohne Testcode im Zielservice und ohne dass ein
   "echter" Fehler erst in Produktion auftreten muss.
+- [`resilience/`](resilience/readme.md): Timeouts, Retries und Circuit Breaking mit
+  `VirtualService` und `DestinationRule`. Retries und Outlier Detection umgehen einen
+  Pod, der immer HTTP 500 liefert, ein Timeout bricht langsame Antworten nach 1s ab, ein
+  Connection-Pool-Limit weist Überlast sofort mit HTTP 503 ab. Ein fortio-Client misst
+  das Ergebnis und liest die Envoy-Zähler aus.
+  **Usecase:** Ist das Gegenstück zu `faultInjection`. Fehlerbehandlung, die sonst jede
+  Anwendung mit eigener Bibliothek nachbaut, liegt einheitlich im Sidecar des Aufrufers.
+  Der Use-Case zeigt auch zwei Fallen. Istio wiederholt 503 schon ohne eigene Regel, und
+  Retries über mehrere Hops vervielfachen die Last.
 - [`mirrorLogging/`](mirrorLogging/readme.md): Istio Traffic Mirroring: ein
   `VirtualService` spiegelt jeden Request an `nginx` zusätzlich (fire-and-forget)
   an einen `logger`-Pod, der Methode, Header und Body protokolliert und dabei den
